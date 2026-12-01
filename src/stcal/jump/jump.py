@@ -315,8 +315,8 @@ def flag_large_events(gdq, jump_flag, sat_flag, jump_data):
 
     Parameters
     ----------
-    gdq : int, 4D array
-        Group dq array
+    gdq : np.ndarray
+        Group DQ array.
 
     jump_flag : int
         DQ flag for jump detection.
@@ -326,7 +326,11 @@ def flag_large_events(gdq, jump_flag, sat_flag, jump_data):
 
     Returns
     -------
-    total Snowballs
+    gdq : np.ndarray
+        Updated Group DQ array.
+
+    total_snowballs : int
+        Total number of detected snowballs.
     """
     log.info("Flagging Snowballs")
 
