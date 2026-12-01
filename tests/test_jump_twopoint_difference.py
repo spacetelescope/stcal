@@ -1,7 +1,7 @@
 import numpy as np
 
+from stcal.jump._twopoint_difference import check_sigma_clip_groups, find_crs
 from stcal.jump._twopoint_difference_class import TwoPointParams
-from stcal.jump.twopoint_difference import check_sigma_clip_groups, find_crs
 
 DQFLAGS = {"JUMP_DET": 4, "SATURATED": 2, "DO_NOT_USE": 1}
 
