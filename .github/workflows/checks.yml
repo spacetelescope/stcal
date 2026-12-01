@@ -1,4 +1,4 @@
-name: Check for public API changes
+name: pull request checks
 
 on: [pull_request]
 
@@ -6,8 +6,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
-  check-api:
+  check-for-api-changes:
+    name: check for public API changes
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -17,3 +21,15 @@ jobs:
       - run: pip install griffe
       # The following command will compare current changes to latest tag.
       - run: griffe check --search src --format github stcal || if ! [ -f changes/${{ github.event.pull_request.number }}.breaking.rst ]; then echo "::error file=changes/${{ github.event.pull_request.number }}.breaking.rst,line=1,title=missing required breaking change news fragment::create file changes/${{ github.event.pull_request.number }}.breaking.rst explaining changes"; exit 1; fi
+  check-for-slop:
+    if: github.event.action == 'opened' || github.event.action == 'reopened'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: read
+      pull-requests: write
+    steps:
+      - uses: peakoss/anti-slop@57858eead489d08b255fab2af45a506c2ca6eab2 # v0.3.0
+        with:
+          max-failures: 4
+          close-pr: false
+          lock-pr: false
