@@ -8,6 +8,9 @@ DELIM = "-" * 80
 log = logging.getLogger(__name__)
 
 
+__all__ = ["JumpData"]
+
+
 class JumpData:
     """Contains data needed for detecting jumps."""
 

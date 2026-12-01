@@ -23,7 +23,8 @@ from .twopoint_difference_class import TwoPointParams
 
 log = logging.getLogger(__name__)
 
-__all__ = []  # No public API
+
+__all__ = ["detect_jumps_data", "flag_large_events"]
 
 
 def detect_jumps_data(jump_data):
