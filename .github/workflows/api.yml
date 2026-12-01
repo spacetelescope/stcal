@@ -14,7 +14,6 @@ jobs:
         with:
           fetch-depth: 0 # We the need the full Git history.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - run: pip install griffe
       # The following command will compare current changes to latest tag.
-      - run: |
-          pip install griffe
-          griffe check --search src --format github stcal
+      - run: griffe check --search src --format github stcal || if ! [ -f changes/${{ github.event.pull_request.number }}.breaking.rst ]; then echo "::error file=changes/${{ github.event.pull_request.number }}.breaking.rst,line=1,title=missing required breaking change news fragment::create file changes/${{ github.event.pull_request.number }}.breaking.rst explaining changes"; exit 1; fi
