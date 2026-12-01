@@ -68,7 +68,7 @@ def detect_jumps_data(jump_data):
     sat, jump, dnu = jump_data.fl_sat, jump_data.fl_jump, jump_data.fl_dnu
     number_extended_events = 0
 
-    pdq = setup_pdq(jump_data)
+    pdq = _setup_pdq(jump_data)
 
     # Apply gain to the SCI and readnoise arrays so they're in units
     # of electrons
@@ -96,7 +96,7 @@ def detect_jumps_data(jump_data):
             data, gdq, readnoise_2d, twopt_params
         )
     else:
-        gdq, total_primary_crs = twopoint_diff_multi(twopt_params, data, gdq, readnoise_2d, n_slices)
+        gdq, total_primary_crs = _twopoint_diff_multi(twopt_params, data, gdq, readnoise_2d, n_slices)
 
     # remove redundant bits in pixels that have jump flagged but were
     # already flagged as do_not_use or saturated.
@@ -110,7 +110,7 @@ def detect_jumps_data(jump_data):
         number_extended_events = total_snowballs  # overwritten
 
     if jump_data.find_showers:
-        gdq, num_showers = find_faint_extended(data, gdq, pdq, readnoise_2d, jump_data)
+        gdq, num_showers = _find_faint_extended(data, gdq, pdq, readnoise_2d, jump_data)
         log.info("Total showers= %i", num_showers)
         number_extended_events = num_showers  # overwritten
 
@@ -121,7 +121,7 @@ def detect_jumps_data(jump_data):
     return gdq, pdq, total_primary_crs, number_extended_events
 
 
-def twopoint_diff_multi(twopt_params, data, gdq, readnoise_2d, n_slices):
+def _twopoint_diff_multi(twopt_params, data, gdq, readnoise_2d, n_slices):
     """
     Split data for jump detection multiprocessing.
 
@@ -151,7 +151,7 @@ def twopoint_diff_multi(twopt_params, data, gdq, readnoise_2d, n_slices):
     total_primary_crs : int
         total number of primary cosmic rays computed
     """
-    slices, yinc = slice_data(twopt_params, data, gdq, readnoise_2d, n_slices)
+    slices, yinc = _slice_data(twopt_params, data, gdq, readnoise_2d, n_slices)
 
     log.info("Creating %d processes for jump detection ", n_slices)
     ctx = multiprocessing.get_context("spawn")
@@ -163,10 +163,10 @@ def twopoint_diff_multi(twopt_params, data, gdq, readnoise_2d, n_slices):
     pool.close()
     pool.join()
 
-    return reassemble_sliced_data(real_result, gdq, yinc)
+    return _reassemble_sliced_data(real_result, gdq, yinc)
 
 
-def reassemble_sliced_data(real_result, gdq, yinc):
+def _reassemble_sliced_data(real_result, gdq, yinc):
     """
     Reassemble the data from each process for multiprocessing.
 
@@ -223,7 +223,7 @@ def reassemble_sliced_data(real_result, gdq, yinc):
     return gdq, total_primary_crs
 
 
-def slice_data(twopt_params, data, gdq, readnoise_2d, n_slices):
+def _slice_data(twopt_params, data, gdq, readnoise_2d, n_slices):
     """
     Create a slice of data for each process for multiprocessing.
 
@@ -284,7 +284,7 @@ def slice_data(twopt_params, data, gdq, readnoise_2d, n_slices):
     return slices, yinc
 
 
-def setup_pdq(jump_data):
+def _setup_pdq(jump_data):
     """
     Prepare the pixel DQ array for processing, removing invalid data.
 
@@ -366,14 +366,14 @@ def flag_large_events(gdq, jump_flag, sat_flag, jump_data):
                 new_sat = np.bitwise_or(new_sat, prev_was_new)
                 not_pprev_sat = not_prev_sat
 
-            next_sat_ellipses = find_ellipses(next_new_sat, sat_flag, jump_data.min_sat_area)
-            sat_ellipses = find_ellipses(new_sat, sat_flag, jump_data.min_sat_area)
+            next_sat_ellipses = _find_ellipses(next_new_sat, sat_flag, jump_data.min_sat_area)
+            sat_ellipses = _find_ellipses(new_sat, sat_flag, jump_data.min_sat_area)
 
             # find the ellipse parameters for jump regions
-            jump_ellipses = find_ellipses(gdq[integration, group, :, :], jump_flag, jump_data.min_jump_area)
+            jump_ellipses = _find_ellipses(gdq[integration, group, :, :], jump_flag, jump_data.min_jump_area)
 
             if jump_data.sat_required_snowball:
-                gdq, snowballs, persist_jumps = make_snowballs(
+                gdq, snowballs, persist_jumps = _make_snowballs(
                     gdq,
                     integration,
                     group,
@@ -387,7 +387,7 @@ def flag_large_events(gdq, jump_flag, sat_flag, jump_data):
                 snowballs = jump_ellipses
             n_showers_grp.append(len(snowballs))
             total_snowballs += len(snowballs)
-            gdq, num_events = extend_ellipses(
+            gdq, num_events = _extend_ellipses(
                 gdq,
                 integration,
                 group,
@@ -411,7 +411,7 @@ def flag_large_events(gdq, jump_flag, sat_flag, jump_data):
     return gdq, total_snowballs
 
 
-def extend_saturation(cube, grp, sat_ellipses, jump_data, persist_jumps):
+def _extend_saturation(cube, grp, sat_ellipses, jump_data, persist_jumps):
     """
     Extend the saturated ellipses that are larger than the min_sat_radius.
 
@@ -452,7 +452,7 @@ def extend_saturation(cube, grp, sat_ellipses, jump_data, persist_jumps):
 
             alpha = ellipse["theta_deg"]
 
-            indx, sat_ellipse = ellipse_subim(ceny, cenx, axis1, axis2, alpha, satcolor, (nrows, ncols))
+            indx, sat_ellipse = _ellipse_subim(ceny, cenx, axis1, axis2, alpha, satcolor, (nrows, ncols))
             (iy1, iy2, ix1, ix2) = indx
 
             # Create another non-extended ellipse that is used to
@@ -464,7 +464,7 @@ def extend_saturation(cube, grp, sat_ellipses, jump_data, persist_jumps):
                 cube[i][iy1:iy2, ix1:ix2][is_sat] = jump_data.fl_sat
 
             ax1, ax2 = (ellipse["minor_axis"], ellipse["major_axis"])
-            indx, persist_ellipse = ellipse_subim(ceny, cenx, ax1, ax2, alpha, satcolor, (nrows, ncols))
+            indx, persist_ellipse = _ellipse_subim(ceny, cenx, ax1, ax2, alpha, satcolor, (nrows, ncols))
             (iy1, iy2, ix1, ix2) = indx
 
             persist_mask = persist_ellipse == satcolor
@@ -473,7 +473,7 @@ def extend_saturation(cube, grp, sat_ellipses, jump_data, persist_jumps):
     return cube, persist_jumps
 
 
-def ellipse_subim(ceny, cenx, axis1, axis2, alpha, value, shape):
+def _ellipse_subim(ceny, cenx, axis1, axis2, alpha, value, shape):
     """Draw a filled ellipse in a small array at a given (returned) location.
 
     Parameters
@@ -528,7 +528,7 @@ def ellipse_subim(ceny, cenx, axis1, axis2, alpha, value, shape):
     return (iy1, iy2, ix1, ix2), image
 
 
-def extend_ellipses(
+def _extend_ellipses(
     gdq_cube,
     intg,
     grp,
@@ -576,7 +576,7 @@ def extend_ellipses(
     for ellipse in ellipses:
         ceny = ellipse["cen_x"]
         cenx = ellipse["cen_y"]
-        axes = compute_axes(expand_by_ratio, ellipse, expansion, jump_data)
+        axes = _compute_axes(expand_by_ratio, ellipse, expansion, jump_data)
 
         alpha = ellipse["theta_deg"]
 
@@ -584,7 +584,9 @@ def extend_ellipses(
         # indices that place this subimage within the full array.
         axis1 = axes[0] * 2
         axis2 = axes[1] * 2
-        indx, jump_ellipse = ellipse_subim(ceny, cenx, axis1, axis2, alpha, jump_data.fl_jump, (nrows, ncols))
+        indx, jump_ellipse = _ellipse_subim(
+            ceny, cenx, axis1, axis2, alpha, jump_data.fl_jump, (nrows, ncols)
+        )
         (iy1, iy2, ix1, ix2) = indx
 
         # Propagate forward by num_grps_masked groups.
@@ -599,7 +601,7 @@ def extend_ellipses(
     return gdq_cube, num_ellipses
 
 
-def find_ellipses(dqplane, bitmask, min_area):
+def _find_ellipses(dqplane, bitmask, min_area):
     """
     Find ellipses based on DQ masks in bitmask.
 
@@ -626,7 +628,7 @@ def find_ellipses(dqplane, bitmask, min_area):
     return _sk_filter_areas(pixels, min_area)
 
 
-def make_snowballs(
+def _make_snowballs(
     gdq, integration, group, jump_ellipses, sat_ellipses, next_sat_ellipses, jump_data, persist_jumps
 ):
     """
@@ -668,20 +670,20 @@ def make_snowballs(
     high_threshold = max(0, nrows - jump_data.edge_size)
 
     # Check if the jump is near the edge: in that case, no saturation check needed.
-    is_snowball = near_edge(jump_ellipses, low_threshold, high_threshold)
+    is_snowball = _near_edge(jump_ellipses, low_threshold, high_threshold)
 
     # Check if the jump contains any newly saturated ellipses
-    is_snowball |= center_inside_ellipse(sat_ellipses, jump_ellipses)
+    is_snowball |= _center_inside_ellipse(sat_ellipses, jump_ellipses)
 
     # Check if the jump contains any newly saturated ellipses in the next group
     if group < ngroups - 1:
-        is_snowball |= center_inside_ellipse(next_sat_ellipses, jump_ellipses)
+        is_snowball |= _center_inside_ellipse(next_sat_ellipses, jump_ellipses)
 
     # If any of these conditions are met, the jump is a snowball.
     snowballs = jump_ellipses[is_snowball]
 
     # Extend the saturated ellipses that are larger than the min_sat_radius
-    gdq[integration, :, :, :], persist_jumps[integration, :, :] = extend_saturation(
+    gdq[integration, :, :, :], persist_jumps[integration, :, :] = _extend_saturation(
         gdq[integration, :, :, :],
         group,
         sat_ellipses,
@@ -692,7 +694,7 @@ def make_snowballs(
     return gdq, snowballs, persist_jumps
 
 
-def center_inside_ellipse(inner_ellipse, outer_ellipse):
+def _center_inside_ellipse(inner_ellipse, outer_ellipse):
     """
     Detect if the center of an ellipse is inside another ellipse.
 
@@ -728,7 +730,7 @@ def center_inside_ellipse(inner_ellipse, outer_ellipse):
     return np.any(rad_cc <= 1, axis=0)
 
 
-def near_edge(jump, low_threshold, high_threshold):
+def _near_edge(jump, low_threshold, high_threshold):
     """
     Test whether the center of a jump is close to the edge of the detector.
 
@@ -760,7 +762,7 @@ def near_edge(jump, low_threshold, high_threshold):
     )
 
 
-def find_faint_extended(indata, ingdq, pdq, readnoise_2d, jump_data, min_diffs_for_shower=10):
+def _find_faint_extended(indata, ingdq, pdq, readnoise_2d, jump_data, min_diffs_for_shower=10):
     """
     Flag groups based on showers detected.
 
@@ -790,14 +792,14 @@ def find_faint_extended(indata, ingdq, pdq, readnoise_2d, jump_data, min_diffs_f
     data = indata.copy()
     nints, ngrps, nrows, ncols = data.shape
 
-    num_grps_donotuse = count_dnu_groups(gdq, jump_data)
+    num_grps_donotuse = _count_dnu_groups(gdq, jump_data)
 
     total_diffs = nints * (ngrps - 1) - num_grps_donotuse
     if total_diffs < min_diffs_for_shower:
         log.warning("Not enough differences for shower detections")
         return ingdq, 0
 
-    data = nan_invalid_data(data, gdq, jump_data)
+    data = _nan_invalid_data(data, gdq, jump_data)
 
     refy, refx = np.where(pdq == refpix_flag)
     gdq[:, :, refy, refx] = jump_data.fl_dnu
@@ -819,16 +821,16 @@ def find_faint_extended(indata, ingdq, pdq, readnoise_2d, jump_data, min_diffs_f
         for intg in range(nints):
             if nints < jump_data.minimum_sigclip_groups:
                 # The difference from the median difference for each group
-                ratio = diff_meddiff_int(intg, median_diffs, sigma, first_diffs)
+                ratio = _diff_meddiff_int(intg, median_diffs, sigma, first_diffs)
 
             #  The convolution kernel creation
             ring_2D_kernel = Ring2DKernel(jump_data.extend_inner_radius, jump_data.extend_outer_radius)  # noqa: N806
-            first_good_group = find_first_good_group(gdq[intg, :, :, :], jump_data.fl_dnu)
+            first_good_group = _find_first_good_group(gdq[intg, :, :, :], jump_data.fl_dnu)
             for grp in range(first_good_group + 1, ngrps):
                 if nints >= jump_data.minimum_sigclip_groups:
-                    ratio = diff_meddiff_grp(intg, grp, median, stddev, first_diffs)
+                    ratio = _diff_meddiff_grp(intg, grp, median, stddev, first_diffs)
 
-                ellipses = get_bigellipses(ratio, intg, grp, gdq, pdq, jump_data, ring_2D_kernel)
+                ellipses = _get_bigellipses(ratio, intg, grp, gdq, pdq, jump_data, ring_2D_kernel)
 
                 if len(ellipses) > 0:
                     # add all the showers for this integration to the list
@@ -844,7 +846,7 @@ def find_faint_extended(indata, ingdq, pdq, readnoise_2d, jump_data, min_diffs_f
         for showers in all_ellipses:
             intg, grp, ellipses = showers[:3]
             total_showers += len(ellipses)
-            gdq, num = extend_ellipses(
+            gdq, num = _extend_ellipses(
                 gdq,
                 intg,
                 grp,
@@ -855,12 +857,12 @@ def find_faint_extended(indata, ingdq, pdq, readnoise_2d, jump_data, min_diffs_f
                 num_grps_masked=jump_data.grps_masked_after_shower,
             )
 
-    gdq = max_flux_showers(jump_data, nints, indata, ingdq, gdq)
+    gdq = _max_flux_showers(jump_data, nints, indata, ingdq, gdq)
 
     return gdq, total_showers
 
 
-def max_flux_showers(jump_data, nints, indata, ingdq, gdq):
+def _max_flux_showers(jump_data, nints, indata, ingdq, gdq):
     """
     Ensure that flagging showers didn't change final fluxes by more than allowed.
 
@@ -925,7 +927,7 @@ def max_flux_showers(jump_data, nints, indata, ingdq, gdq):
     return gdq
 
 
-def count_dnu_groups(gdq, jump_data):
+def _count_dnu_groups(gdq, jump_data):
     """
     Count the number of groups are flagged as DO_NOT_USE.
 
@@ -951,7 +953,7 @@ def count_dnu_groups(gdq, jump_data):
     return num_grps_donotuse
 
 
-def compute_axes(expand_by_ratio, ellipse, expansion, jump_data):
+def _compute_axes(expand_by_ratio, ellipse, expansion, jump_data):
     """
     Expand the ellipse by the expansion factor.
 
@@ -988,7 +990,7 @@ def compute_axes(expand_by_ratio, ellipse, expansion, jump_data):
     return round(axis1 / 2), round(axis2 / 2)
 
 
-def get_bigellipses(ratio, intg, grp, gdq, pdq, jump_data, ring_2D_kernel):  # noqa: N803
+def _get_bigellipses(ratio, intg, grp, gdq, pdq, jump_data, ring_2D_kernel):  # noqa: N803
     """Perform convolution to find contours larger than a minimum area.
 
     Parameters
@@ -1034,7 +1036,7 @@ def get_bigellipses(ratio, intg, grp, gdq, pdq, jump_data, ring_2D_kernel):  # n
     # Equivalent to but faster than
     # masked_smoothed_ratio = convolve(masked_ratio, ring_2D_kernel, preserve_nan=True)
 
-    masked_smoothed_ratio = convolve_fast(masked_ratio, kernel)
+    masked_smoothed_ratio = _convolve_fast(masked_ratio, kernel)
 
     extended_emission = (masked_smoothed_ratio > jump_data.extend_snr_threshold).astype(np.uint8)
 
@@ -1042,7 +1044,7 @@ def get_bigellipses(ratio, intg, grp, gdq, pdq, jump_data, ring_2D_kernel):  # n
     return _sk_filter_areas(extended_emission, jump_data.extend_min_area)
 
 
-def convolve_fast(inarray, kernel, copy=False):
+def _convolve_fast(inarray, kernel, copy=False):
     """
     Convolve an array with a kernel, interpolating over NaNs.
 
@@ -1102,7 +1104,7 @@ def convolve_fast(inarray, kernel, copy=False):
     return convolved_array
 
 
-def diff_meddiff_int(intg, median_diffs, sigma, first_diffs_masked):
+def _diff_meddiff_int(intg, median_diffs, sigma, first_diffs_masked):
     """
     Compute the SNR ratio of each difference.
 
@@ -1133,7 +1135,7 @@ def diff_meddiff_int(intg, median_diffs, sigma, first_diffs_masked):
     return ratio
 
 
-def diff_meddiff_grp(intg, grp, median, stddev, first_diffs_masked):
+def _diff_meddiff_grp(intg, grp, median, stddev, first_diffs_masked):
     """
     Find the median difference group.
 
@@ -1171,7 +1173,7 @@ def diff_meddiff_grp(intg, grp, median, stddev, first_diffs_masked):
     return ratio
 
 
-def nan_invalid_data(data, gdq, jump_data):
+def _nan_invalid_data(data, gdq, jump_data):
     """
     Mark flagged data as invalid by setting the science data to NaN.
 
@@ -1202,7 +1204,7 @@ def nan_invalid_data(data, gdq, jump_data):
     return data
 
 
-def find_first_good_group(int_gdq, do_not_use):
+def _find_first_good_group(int_gdq, do_not_use):
     """
     Find first good group.
 
