@@ -20,13 +20,13 @@ class JumpData:
 
         Parameters
         ----------
-        jump_model : model
+        jump_model : ``model``
             Input data model, assumed to be of type RampModel.
 
-        gain2d : numpy
+        gain2d : np.ndarray
             The gain for all pixels.
 
-        rnoise2d : numpy
+        rnoise2d : np.ndarray
             The read noise for all pixels.
 
         dqflags : dict
@@ -249,7 +249,7 @@ class JumpData:
 
         Parameters
         ----------
-        jump_model : datamodel
+        jump_model : ``model``
             A datamodel with certain expected parameters.
         """
         self.data = jump_model.data
@@ -262,13 +262,13 @@ class JumpData:
 
         Parameters
         ----------
-        data : ndarray
+        data : np.ndarray
             The 4-D science array
 
-        gdq : ndarray
+        gdq : np.ndarray
             The 4-D group DQ array
 
-        pdq : ndarray
+        pdq : np.ndarray
             The 2-D pixel DQ array
         """
         self.data = data
@@ -390,7 +390,7 @@ class JumpData:
 
         Parameters
         ----------
-        showers : boolean
+        showers : bool
             Turns on the flagging of the faint extended emission of MIRI showers
 
         snr : float
@@ -440,7 +440,7 @@ class JumpData:
         minsig : int
             The minimum number of groups required to use sigma clipping to find outliers.
 
-        useints : boolean
+        useints : bool
             In sigma clipping, if True only differences between integrations are compared.
             If False, then all differences are processed at once.
         """
