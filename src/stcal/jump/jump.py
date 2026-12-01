@@ -18,7 +18,7 @@ from scipy import signal
 
 from stcal.multiprocessing import compute_num_cores
 
-from . import twopoint_difference as twopt
+from . import _twopoint_difference as twopt
 from ._twopoint_difference_class import TwoPointParams
 
 log = logging.getLogger(__name__)
