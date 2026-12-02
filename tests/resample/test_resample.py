@@ -553,3 +553,46 @@ def test_resample_empty_varname_err_from_driz():
     resample.finalize()
     assert np.nansum(resample.output_model["data"]) > 0.0
     assert np.nansum(resample.output_model["err"]) > 0.0
+
+
+@pytest.mark.parametrize("bad_model", [None, [], "model", object()])
+def test_validate_input_model_non_dict(wcs_gwcs, bad_model):
+    resamp = Resample(
+        {"wcs": wcs_gwcs, "pixel_scale": 0.06},
+        enable_ctx=False,
+        enable_var=False,
+    )
+    with pytest.raises(TypeError, match="Input model must be a dictionary"):
+        resamp.validate_input_model(bad_model)
+
+
+@pytest.mark.parametrize(
+    ("weight_type", "drop_keys", "missing_key"),
+    [
+        # ivm-sky requires var_sky, not var_rnoise
+        ("ivm-sky", ("var_sky",), "var_sky"),
+        ("ivm-sky", ("var_rnoise",), None),
+        # ivm requires var_rnoise, not var_sky
+        ("ivm", ("var_rnoise",), "var_rnoise"),
+        ("ivm", ("var_sky",), None),
+        # exptime requires neither
+        ("exptime", ("var_rnoise", "var_sky"), None),
+    ],
+)
+def test_validate_input_model_weight_type_no_var(
+    wcs_gwcs, nrcb5_many_fluxes, weight_type, drop_keys, missing_key
+):
+    resamp = Resample(
+        {"wcs": wcs_gwcs, "pixel_scale": 0.06},
+        weight_type=weight_type,
+        enable_ctx=False,
+        enable_var=False,
+    )
+
+    model = {k: v for k, v in nrcb5_many_fluxes.items() if k not in drop_keys}
+
+    if missing_key is not None:
+        with pytest.raises(KeyError, match=f"non-existent key '{missing_key}'"):
+            resamp.validate_input_model(model)
+    else:
+        resamp.validate_input_model(model)
