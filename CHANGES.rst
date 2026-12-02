@@ -1,3 +1,40 @@
+1.22.0 (2026-12-02)
+===================
+
+jump step
+---------
+
+- Check for a ``meta.exposure.read_times`` attribute to determine readout
+  scaling for unevenly sampled ramps. (`#609
+  <https://github.com/spacetelescope/stcal/issues/609>`_)
+
+
+linearity step
+--------------
+
+- Add linearity docs, define public API. (`#616
+  <https://github.com/spacetelescope/stcal/issues/616>`_)
+
+
+ramp_fitting step
+-----------------
+
+- Add a parameter to the ``ramp_fit`` function to allow jump detection internal
+  to the likelihood algorithm to be skipped. (`#609
+  <https://github.com/spacetelescope/stcal/issues/609>`_)
+- Fix a possible double-free on failure in ``slope_fitter.c`` (`#624
+  <https://github.com/spacetelescope/stcal/issues/624>`_)
+
+
+resample step
+-------------
+
+- Added ``fillval_dq`` argument to the ``Resample`` class initializer to set
+  the value of output DQ pixels that did not receive contributions from any
+  input image pixels. (`#604
+  <https://github.com/spacetelescope/stcal/issues/604>`_)
+
+
 1.21.0 (2026-11-04)
 ===================
 
