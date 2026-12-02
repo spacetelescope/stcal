@@ -162,7 +162,7 @@ def likely_ramp_fit(
                     threshold_one_omit=threshold_one_omit,
                     threshold_two_omit=threshold_two_omit,
                     diffs2use=d2use,
-                    jump_ctrate_factor=jump_ctrate_factor
+                    jump_ctrate_factor=jump_ctrate_factor,
                 )
             else:
                 d2use, countrates = mask_jumps(
@@ -171,7 +171,7 @@ def likely_ramp_fit(
                     readnoise_2d[row],
                     gain_2d[row] / jump_gain_factor,
                     diffs2use=d2use,
-                    jump_ctrate_factor=jump_ctrate_factor
+                    jump_ctrate_factor=jump_ctrate_factor,
                 )
 
             # Set jump detection flags
@@ -637,14 +637,7 @@ def fit_ramps(
         count_rate_guess = initial_count_rate_guess(diffs, diffs2use)
 
     alpha_tuple, beta_tuple, scale = compute_alphas_betas(
-        count_rate_guess,
-        gain,
-        rnoise,
-        covar,
-        rescale,
-        diffs,
-        dn_scale,
-        jump_ctrate_factor=jump_ctrate_factor
+        count_rate_guess, gain, rnoise, covar, rescale, diffs, dn_scale, jump_ctrate_factor=jump_ctrate_factor
     )
     alpha, alpha_phnoise, alpha_readnoise = alpha_tuple
     beta, beta_phnoise, beta_readnoise = beta_tuple
@@ -901,12 +894,12 @@ def compute_alphas_betas(
         warnings.filterwarnings("ignore", ".*divide by zero.*", RuntimeWarning)
 
         alpha_phnoise = count_rate_guess / gain * covar.alpha_phnoise[:, np.newaxis]
-        alpha_phnoise += (jump_ctrate_factor * count_rate_guess)**2 * covar.alpha_phnoise[:, np.newaxis]
+        alpha_phnoise += (jump_ctrate_factor * count_rate_guess) ** 2 * covar.alpha_phnoise[:, np.newaxis]
         alpha_readnoise = rnoise**2 * covar.alpha_readnoise[:, np.newaxis]
         alpha = alpha_phnoise + alpha_readnoise
 
         beta_phnoise = count_rate_guess / gain * covar.beta_phnoise[:, np.newaxis]
-        beta_phnoise += (jump_ctrate_factor * count_rate_guess)**2 * covar.beta_phnoise[:, np.newaxis]
+        beta_phnoise += (jump_ctrate_factor * count_rate_guess) ** 2 * covar.beta_phnoise[:, np.newaxis]
         beta_readnoise = rnoise**2 * covar.beta_readnoise[:, np.newaxis]
         beta = beta_phnoise + beta_readnoise
 
