@@ -17,7 +17,15 @@ LIKELY_MIN_NGROUPS = 2
 log = logging.getLogger(__name__)
 
 
-def likely_ramp_fit(ramp_data, readnoise_2d, gain_2d, jump_data=None, skip_jump_detect=False):
+def likely_ramp_fit(
+    ramp_data,
+    readnoise_2d,
+    gain_2d,
+    jump_data=None,
+    skip_jump_detect=False,
+    jump_gain_factor=1,
+    jump_ctrate_factor=0,
+):
     """
     Invoke ramp fitting using the likelihood algorithm.
 
@@ -35,6 +43,14 @@ def likely_ramp_fit(ramp_data, readnoise_2d, gain_2d, jump_data=None, skip_jump_
         do not apply flag_large_events.  Default None.
     skip_jump_detect : bool, optional
         Skip likelihood-based jump detection?  Default False.
+    jump_gain_factor : float, optional
+        Factor by which to divide the gain to compute the significance of
+        jumps.  A factor of 1 leaves jump detection unchanged; a factor
+        larger than 1 decreases sensitivity to jumps.  Default 1.
+    jump_ctrate_factor : float, optional
+        If >0, add "noise" that is proportional to the count rate (rather
+        than sqrt(ctrate) as for photon noise) to decrease the sensitivity
+        to jumps at high count rates.  Default 0.
 
     Returns
     -------
@@ -142,14 +158,20 @@ def likely_ramp_fit(ramp_data, readnoise_2d, gain_2d, jump_data=None, skip_jump_
                     diff[:, row],
                     covar,
                     readnoise_2d[row],
-                    gain_2d[row],
+                    gain_2d[row] / jump_gain_factor,
                     threshold_one_omit=threshold_one_omit,
                     threshold_two_omit=threshold_two_omit,
                     diffs2use=d2use,
+                    jump_ctrate_factor=jump_ctrate_factor
                 )
             else:
                 d2use, countrates = mask_jumps(
-                    diff[:, row], covar, readnoise_2d[row], gain_2d[row], diffs2use=d2use
+                    diff[:, row],
+                    covar,
+                    readnoise_2d[row],
+                    gain_2d[row] / jump_gain_factor,
+                    diffs2use=d2use,
+                    jump_ctrate_factor=jump_ctrate_factor
                 )
 
             # Set jump detection flags
@@ -208,6 +230,7 @@ def mask_jumps(
     threshold_one_omit=20.25,
     threshold_two_omit=23.8,
     diffs2use=None,
+    jump_ctrate_factor=0,
 ):
     """
     Implement a likelihood-based, iterative jump detection algorithm.
@@ -238,6 +261,11 @@ def mask_jumps(
     diffs2use : ndarray
         A boolean array defining the segmented ramps for each pixel in a row.
         (ngroups-1, ncols)
+
+    jump_ctrate_factor : float, optional
+        If >0, add "noise" that is proportional to the count rate (rather
+        than sqrt(ctrate) as for photon noise) to decrease the sensitivity
+        to jumps at high count rates.  Default 0.
 
     Returns
     -------
@@ -296,6 +324,7 @@ def mask_jumps(
                 count_rate_guess=count_rate_guess,
                 diffs2use=diffs2use,
                 detect_jumps=True,
+                jump_ctrate_factor=jump_ctrate_factor,
             )
             # Also save the count rates so that we can use them later
             # for debiasing.
@@ -309,6 +338,7 @@ def mask_jumps(
                 count_rate_guess=count_rate_guess[:, recheck],
                 diffs2use=diffs2use[:, recheck],
                 detect_jumps=True,
+                jump_ctrate_factor=jump_ctrate_factor,
             )
 
         # Chi squared improvements
@@ -545,6 +575,7 @@ def fit_ramps(
     detect_jumps=False,
     rescale=True,
     dn_scale=10.0,
+    jump_ctrate_factor=0,
 ):
     """
     Fit ramps on a row of data.
@@ -587,6 +618,11 @@ def fit_ramps(
     dn_scale : float
         Scaling factor.
 
+    jump_ctrate_factor : float, optional
+        If >0, add "noise" that is proportional to the count rate (rather
+        than sqrt(ctrate) as for photon noise) to decrease the sensitivity
+        to jumps at high count rates.  Default 0.
+
     Returns
     -------
     result : RampResult
@@ -601,7 +637,14 @@ def fit_ramps(
         count_rate_guess = initial_count_rate_guess(diffs, diffs2use)
 
     alpha_tuple, beta_tuple, scale = compute_alphas_betas(
-        count_rate_guess, gain, rnoise, covar, rescale, diffs, dn_scale
+        count_rate_guess,
+        gain,
+        rnoise,
+        covar,
+        rescale,
+        diffs,
+        dn_scale,
+        jump_ctrate_factor=jump_ctrate_factor
     )
     alpha, alpha_phnoise, alpha_readnoise = alpha_tuple
     beta, beta_phnoise, beta_readnoise = beta_tuple
@@ -798,7 +841,16 @@ def compute_jump_detects(result, ndiffs, diffs2use, dC, dB, A, B, C, scale, beta
     return result
 
 
-def compute_alphas_betas(count_rate_guess, gain, rnoise, covar, rescale, diffs, dn_scale):
+def compute_alphas_betas(
+    count_rate_guess,
+    gain,
+    rnoise,
+    covar,
+    rescale,
+    diffs,
+    dn_scale,
+    jump_ctrate_factor=0,
+):
     """
     Compute alpha, beta, and scale needed for ramp fit.
 
@@ -827,6 +879,11 @@ def compute_alphas_betas(count_rate_guess, gain, rnoise, covar, rescale, diffs, 
     dn_scale : float
         Scaling factor.
 
+    jump_ctrate_factor : float, optional
+        If >0, add "noise" that is proportional to the count rate (rather
+        than sqrt(ctrate) as for photon noise) to decrease the sensitivity
+        to jumps at high count rates.  Default 0.
+
     Returns
     -------
     alpha : ndarray
@@ -844,10 +901,12 @@ def compute_alphas_betas(count_rate_guess, gain, rnoise, covar, rescale, diffs, 
         warnings.filterwarnings("ignore", ".*divide by zero.*", RuntimeWarning)
 
         alpha_phnoise = count_rate_guess / gain * covar.alpha_phnoise[:, np.newaxis]
+        alpha_phnoise += (jump_ctrate_factor * count_rate_guess)**2 * covar.alpha_phnoise[:, np.newaxis]
         alpha_readnoise = rnoise**2 * covar.alpha_readnoise[:, np.newaxis]
         alpha = alpha_phnoise + alpha_readnoise
 
         beta_phnoise = count_rate_guess / gain * covar.beta_phnoise[:, np.newaxis]
+        beta_phnoise += (jump_ctrate_factor * count_rate_guess)**2 * covar.beta_phnoise[:, np.newaxis]
         beta_readnoise = rnoise**2 * covar.beta_readnoise[:, np.newaxis]
         beta = beta_phnoise + beta_readnoise
 
