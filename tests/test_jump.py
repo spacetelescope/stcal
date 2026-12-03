@@ -3,11 +3,11 @@ import pytest
 from astropy.io import fits
 
 from stcal.jump.jump import (
-    center_inside_ellipse,
+    _center_inside_ellipse,
+    _extend_saturation,
+    _find_ellipses,
+    _find_faint_extended,
     detect_jumps_data,
-    extend_saturation,
-    find_ellipses,
-    find_faint_extended,
     flag_large_events,
 )
 from stcal.jump.jump_class import JumpData
@@ -223,7 +223,7 @@ def test_find_simple_ellipse():
     plane[1, 3] = JUMP
     plane[2, 4] = JUMP
     plane[3, 3] = JUMP
-    ellipse = find_ellipses(plane, JUMP, 1)
+    ellipse = _find_ellipses(plane, JUMP, 1)
 
     assert ellipse[0]["theta_deg"] == pytest.approx(90, 1)  # angle
     assert (ellipse[0]["cen_x"], ellipse[0]["cen_y"]) == pytest.approx((2.5, 2.0))  # center
@@ -234,7 +234,7 @@ def test_find_ellipse2():
     plane[1, :] = [0, JUMP, JUMP, JUMP, 0]
     plane[2, :] = [0, JUMP, JUMP, JUMP, 0]
     plane[3, :] = [0, JUMP, JUMP, JUMP, 0]
-    ellipses = find_ellipses(plane, JUMP, 1)
+    ellipses = _find_ellipses(plane, JUMP, 1)
     ellipse = ellipses[0]
     assert ellipse["cen_x"] == 2
     assert ellipse["cen_y"] == 2
@@ -254,12 +254,12 @@ def test_extend_saturation_simple():
     cube[1, 3, 2] = SAT
 
     cube[1, 2, 2] = JUMP
-    sat_circles = find_ellipses(cube[grp, :, :], SAT, 1)
+    sat_circles = _find_ellipses(cube[grp, :, :], SAT, 1)
 
     jump_data = JumpData(dqflags=DQFLAGS)
     jump_data.min_sat_radius_extend = 1.1
 
-    new_cube, persist_jumps = extend_saturation(cube, grp, sat_circles, jump_data, persist_jumps)
+    new_cube, persist_jumps = _extend_saturation(cube, grp, sat_circles, jump_data, persist_jumps)
 
     assert new_cube[grp, 2, 2] == SAT
     assert new_cube[grp, 4, 4] == SAT
@@ -423,7 +423,7 @@ def test_find_faint_extended(tmp_path):
     jump_data.max_shower_amplitude = 10
 
     readnoise = readnoise * np.sqrt(2)
-    gdq, num_showers = find_faint_extended(data, gdq, pdq, readnoise, jump_data)
+    gdq, num_showers = _find_faint_extended(data, gdq, pdq, readnoise, jump_data)
 
     # Check that all the expected samples in group 2 are flagged as jump and
     # that they are not flagged outside.  This should not be in tests.
@@ -472,7 +472,7 @@ def test_find_faint_extended_sigclip():
     jump_data.extend_ellipse_expand_ratio = 1.1
     jump_data.grps_masked_after_shower = 3
 
-    gdq, num_showers = find_faint_extended(data, gdq, pdq, readnoise, jump_data)
+    gdq, num_showers = _find_faint_extended(data, gdq, pdq, readnoise, jump_data)
 
     # Check that all the expected samples in group 2 are flagged as jump and
     # that they are not flagged outside
@@ -511,7 +511,7 @@ def test_find_faint_extended_sigclip():
 def test_center_inside_ellipse(ellipse, point):
     inner = np.array([(*point, 0, 0, 0)], dtype=ELLIPSE_DTYPE)
     outer = np.array([ellipse], dtype=ELLIPSE_DTYPE)
-    assert np.all(center_inside_ellipse(inner, outer))
+    assert np.all(_center_inside_ellipse(inner, outer))
 
 
 @pytest.mark.parametrize(
@@ -525,7 +525,7 @@ def test_center_inside_ellipse(ellipse, point):
 def test_center_outside_ellipse(ellipse, point):
     inner = np.array([(*point, 0, 0, 0)], dtype=ELLIPSE_DTYPE)
     outer = np.array([ellipse], dtype=ELLIPSE_DTYPE)
-    assert not np.any(center_inside_ellipse(inner, outer))
+    assert not np.any(_center_inside_ellipse(inner, outer))
 
 
 @pytest.mark.parametrize(
@@ -540,7 +540,7 @@ def test_center_outside_ellipse(ellipse, point):
 def test_any_center_inside_any_ellipse(inner, expected):
     inner = np.array(inner, dtype=ELLIPSE_DTYPE)
     outer = np.array([(0, 0, 2, 4, 0), (0, 0, 5, 10, 00)], dtype=ELLIPSE_DTYPE)
-    assert np.all(center_inside_ellipse(inner, outer) == expected)
+    assert np.all(_center_inside_ellipse(inner, outer) == expected)
 
 
 def test_jump_snowball():
