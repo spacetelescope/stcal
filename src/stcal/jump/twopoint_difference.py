@@ -300,6 +300,7 @@ def get_cr_locs(first_diffs_abs, read_noise_2, ndiffs, twopt_p, index=None):
         Used for threshold comparison
     """
     nints, ndiffs_int, nrows, ncols = first_diffs_abs.shape
+    nframes = twopt_p.nframes[0]
     median_diffs_iter = np.zeros((nrows, ncols), np.float32)
 
     # If index is supplied, we use zero for median_diffs_iter except
@@ -307,9 +308,9 @@ def get_cr_locs(first_diffs_abs, read_noise_2, ndiffs, twopt_p, index=None):
 
     if index is not None:
         firstdiffs_reshaped = first_diffs_abs[:, :, index].reshape(nints, ndiffs_int, -1)
-        median_diffs_iter[index] = calc_med_first_diffs(firstdiffs_reshaped)
+        median_diffs_iter[index] = calc_med_first_diffs(firstdiffs_reshaped, nframes)
     else:
-        median_diffs_iter = calc_med_first_diffs(first_diffs_abs)
+        median_diffs_iter = calc_med_first_diffs(first_diffs_abs, nframes)
 
     # calculate sigma for each pixel and group
     sigma_iter = np.sqrt(
@@ -730,16 +731,19 @@ def propagate_flags(boolean_flag, n_groups_flag):
     return
 
 
-def calc_med_first_diffs(in_first_diffs):
+def calc_med_first_diffs(in_first_diffs, nframes):
     """
     Calculate the median of `first diffs` along the group and integration axes.
 
-    If there are 4+ usable groups (e.g not flagged as saturated, donotuse,
-    or a previously clipped CR), then the group with largest absolute
-    first difference will be clipped and the median of the remaining groups
-    will be returned. If there are exactly 3 usable groups, the median of
-    those three groups will be returned without any clipping. Finally, if
-    there are two usable groups, the group with the smallest absolute
+    If there are 4+ usable diffs (e.g not flagged as saturated, donotuse,
+    or a previously clipped CR), then the diff with largest absolute
+    first difference will be clipped and the median of the remaining diffs
+    will be returned.  For ungrouped data (nframes = 1) if there are exactly 3
+    usable diffs the median of those three diffs will be returned without
+    any clipping.  For grouped data (nframes > 1) if there are exactly 3
+    usable diffs the smallest absolute diff will be returned since cosmic rays
+    in grouped data can affect two differences.  Finally, if
+    there are two usable diffs, the diff with the smallest absolute
     difference will be returned.
 
     Parameters
@@ -748,6 +752,8 @@ def calc_med_first_diffs(in_first_diffs):
         array containing the first differences of adjacent groups
         for a single integration. Can be 3d or 4d
         (nints, ngroups, npix) or (nints, ngroups, npix1, npix2)
+    nframes : int
+        Number of frames averaged into each group.
 
     Returns
     -------
@@ -763,23 +769,42 @@ def calc_med_first_diffs(in_first_diffs):
 
     # Boolean arrays for the number of usable differences
     fourgrps = num_usable_diffs >= 4
+    threegrps = num_usable_diffs == 3
     twogrps = num_usable_diffs == 2
     lessthantwogrps = num_usable_diffs < 2
 
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", ".*All-NaN slice encountered.*", RuntimeWarning)
 
-        # Four or more usable diffs: mask the largest difference.
-        maxval = np.nanmax(first_diffs, axis=(0, 1))
-        first_diffs[fourgrps & (first_diffs == maxval)] = np.nan
+        # Ungrouped data (nframes = 1)
+        if nframes == 1:
+            # Four or more usable diffs: mask the largest difference.
+            maxval = np.nanmax(first_diffs, axis=(0, 1))
+            first_diffs[fourgrps & (first_diffs == maxval)] = np.nan
+            
+            # Three or more usable diffs: take the median
+            median_diffs = np.nanmedian(first_diffs, axis=(0, 1))
 
-        # Three or more usable diffs: take the median
-        median_diffs = np.nanmedian(first_diffs, axis=(0, 1))
+            # Two usable diffs: take the minimum
+            median_diffs[twogrps] = np.nanmin(first_diffs, axis=(0, 1))[twogrps]
 
-        # Two usable diffs: take the minimum
-        median_diffs[twogrps] = np.nanmin(first_diffs, axis=(0, 1))[twogrps]
+            # Fewer than two usable diffs: can't do anything.
+            median_diffs[lessthantwogrps] = np.nan
+        # Grouped data (nframes > 1)
+        else:
+            # Four or more usable diffs: mask the largest difference.
+            maxval = np.nanmax(first_diffs, axis=(0, 1))
+            first_diffs[fourgrps & (first_diffs == maxval)] = np.nan
+            # Take the median
+            median_diffs = np.nanmedian(first_diffs, axis=(0, 1))
 
-        # Fewer than two usable diffs: can't do anything.
-        median_diffs[lessthantwogrps] = np.nan
+            # Three usable diffs: take the minimum
+            median_diffs[threegrps] = np.nanmin(first_diffs, axis=(0, 1))[threegrps]
+
+            # Two usable diffs: take the minimum
+            median_diffs[twogrps] = np.nanmin(first_diffs, axis=(0, 1))[twogrps]
+
+            # Fewer than two usable diffs: can't do anything.
+            median_diffs[lessthantwogrps] = np.nan
 
     return median_diffs
