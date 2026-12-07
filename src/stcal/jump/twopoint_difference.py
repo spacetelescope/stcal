@@ -781,7 +781,7 @@ def calc_med_first_diffs(in_first_diffs, nframes):
             # Four or more usable diffs: mask the largest difference.
             maxval = np.nanmax(first_diffs, axis=(0, 1))
             first_diffs[fourgrps & (first_diffs == maxval)] = np.nan
-            
+
             # Three or more usable diffs: take the median
             median_diffs = np.nanmedian(first_diffs, axis=(0, 1))
 
