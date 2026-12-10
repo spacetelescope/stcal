@@ -553,3 +553,51 @@ def test_resample_empty_varname_err_from_driz():
     resample.finalize()
     assert np.nansum(resample.output_model["data"]) > 0.0
     assert np.nansum(resample.output_model["err"]) > 0.0
+
+
+def test_deprecated_resample_methods(nrcb5_many_fluxes):
+    model = nrcb5_many_fluxes
+    resamp = Resample(
+        {"wcs": model["wcs"]},
+        good_bits="~1",
+        enable_ctx=False,
+        enable_var=True,
+    )
+    resamp.add_model(model)
+
+    ny, nx = model["data"].shape
+    y, x = np.indices((ny, nx), dtype=np.float64)
+    pixmap = np.stack((x, y), axis=-1)
+    weight_map = np.ones((ny, nx), dtype=np.float32)
+
+    with pytest.warns(DeprecationWarning, match="init_variance_arrays"):
+        resamp.init_variance_arrays()
+
+    with pytest.warns(DeprecationWarning, match="resample_variance_arrays"):
+        resamp.resample_variance_arrays(
+            model=model,
+            pixmap=pixmap,
+            pixel_scale_ratio=1.0,
+            iscale=1.0,
+            weight_map=weight_map,
+            xmin=0,
+            xmax=min(31, nx - 1),
+            ymin=0,
+            ymax=min(31, ny - 1),
+        )
+
+    with pytest.warns(DeprecationWarning, match="finalize_resample_variance"):
+        resamp.finalize_resample_variance(resamp.output_model)
+
+    assert np.any(resamp.output_model["var_rnoise"][:32, :32] > 0)
+
+    with pytest.warns(DeprecationWarning, match="init_time_counters"):
+        resamp.init_time_counters()
+
+    with pytest.warns(DeprecationWarning, match="update_time"):
+        resamp.update_time({**model, "group_id": f"{model['group_id']}_2"})
+
+    with pytest.warns(DeprecationWarning, match="finalize_time_info"):
+        resamp.finalize_time_info()
+
+    assert np.isclose(resamp.output_model["exposure_time"], model["exposure_time"])
