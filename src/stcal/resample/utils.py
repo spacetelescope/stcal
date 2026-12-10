@@ -1,5 +1,6 @@
 import logging
 import math
+import warnings
 
 import numpy as np
 from astropy import units as u
@@ -15,11 +16,43 @@ __all__ = [
     "build_driz_weight",
     "build_mask",
     "compute_mean_pixel_area",
+    "get_tmeasure",
     "is_flux_density",
     "is_imaging_wcs",
+    "resample_range",
 ]
 
 log = logging.getLogger(__name__)
+
+
+def get_tmeasure(model):
+    """Get tmeasure from datamodel.
+
+    .. deprecated:: <next_version>
+        ``get_tmeasure`` is deprecated and will be removed in a future release.
+
+    """
+    warnings.warn(
+        "'get_tmeasure' is deprecated and will be removed in a future release.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    return _get_tmeasure(model)
+
+
+def resample_range(data_shape, bbox=None):  # noqa: D103)
+    """Get resample range for the given data shape and bounding box.
+
+    .. deprecated:: <next_version>
+        ``resample_range`` is deprecated and will be removed in a future release.
+
+    """
+    warnings.warn(
+        "'resample_range' is deprecated and will be removed in a future release.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    return _resample_range(data_shape, bbox=bbox)
 
 
 def calc_pixmap(wcs_from, wcs_to, shape=None, disable_bbox="to", stepsize=1, order=1):

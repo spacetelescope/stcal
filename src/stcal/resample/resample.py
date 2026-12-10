@@ -13,17 +13,38 @@ from stcal.resample.utils import (
     _resample_range,
     build_driz_weight,
     calc_pixmap,
-    compute_mean_pixel_area,
+    compute_mean_pixel_area as _compute_mean_pixel_area,
     is_flux_density,
     is_imaging_wcs,
 )
 
 log = logging.getLogger(__name__)
 
+
 __all__ = [
     "Resample",
     "UnsupportedWCSError",
+    "compute_mean_pixel_area",
 ]
+
+
+def compute_mean_pixel_area(wcs, shape=None):
+    """Compute mean pixel area.
+
+    .. deprecated:: 1.23.0
+        Importing ``compute_mean_pixel_area`` from ``stcal.resample`` is
+        deprecated since version 1.23.0 and will be removed in a future
+        release. Use :func:`stcal.resample.utils.compute_mean_pixel_area`
+        instead.
+    """
+    warnings.warn(
+        "Importing 'compute_mean_pixel_area' from 'stcal.resample' is "
+        "deprecated since version 1.23.0 and will be removed in a future "
+        "release. Use 'stcal.resample.utils.compute_mean_pixel_area' instead.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    return _compute_mean_pixel_area(wcs, shape=shape)
 
 
 class UnsupportedWCSError(RuntimeError):
@@ -407,7 +428,7 @@ class Resample:
 
         """
         if prefer_mean:
-            pixel_area = compute_mean_pixel_area(model["wcs"], shape=model["data"].shape)
+            pixel_area = _compute_mean_pixel_area(model["wcs"], shape=model["data"].shape)
             if pixel_area is None or pixel_area <= 0:
                 log.warning(
                     "Unable to compute mean pixel area of input model "
@@ -420,7 +441,7 @@ class Resample:
                 log.warning(
                     "Input model does not have 'pixelarea_steradians' set. Using mean pixel area instead."
                 )
-                pixel_area = compute_mean_pixel_area(model["wcs"], shape=model["data"].shape)
+                pixel_area = _compute_mean_pixel_area(model["wcs"], shape=model["data"].shape)
         if pixel_area is None or pixel_area <= 0:
             log.error("Unable to determine pixel area of the input model.")
         return pixel_area
@@ -446,7 +467,7 @@ class Resample:
             Pixel area in steradians.
 
         """
-        pixel_area = compute_mean_pixel_area(model["wcs"])
+        pixel_area = _compute_mean_pixel_area(model["wcs"])
         return pixel_area
 
     def check_output_wcs(self, output_wcs, estimate_output_shape=True):
@@ -748,12 +769,9 @@ class Resample:
         KeyError
             The ``model`` does not have a required keyword.
 
-        TypeError
-            The ``model`` is not a dictionary.
-
         """
-        if not isinstance(model, dict):
-            raise TypeError("Input model must be a dictionary.")
+        # TODO: do we need this to just raise a custom
+        assert isinstance(model, dict)  # noqa: S101
         min_attributes = [
             # arrays:
             "data",
@@ -782,11 +800,13 @@ class Resample:
         if self._compute_err == "driz_err":
             min_attributes.append("err")
 
-        if not self._enable_var and self.weight_type is not None:
-            if self.weight_type == "ivm-sky" and "var_sky" not in min_attributes:
-                min_attributes.append("var_sky")
-            elif self.weight_type.startswith("ivm") and "var_rnoise" not in min_attributes:
-                min_attributes.append("var_rnoise")
+        if (
+            not self._enable_var
+            and self.weight_type is not None
+            and self.weight_type.startswith("ivm")
+            and ("var_rnoise" not in min_attributes)
+        ):
+            min_attributes.append("var_rnoise")
 
         for attr in min_attributes:
             if attr not in model:
@@ -1087,6 +1107,22 @@ class Resample:
         self._finalize_time_info()
         return
 
+    def init_variance_arrays(self):
+        """Allocate arrays that hold co-added resampled variances and their weights.
+
+        .. deprecated:: 1.23.0
+            ``init_variance_arrays`` is deprecated since version 1.23.0 as a
+            public method and will be removed in a future release.
+        """
+        warnings.warn(
+            "'Resample.init_variance_arrays' is deprecated since version "
+            "1.23.0 and will be removed from the public API in a future "
+            "release.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self._init_variance_arrays()
+
     def _init_variance_arrays(self):
         """Allocate arrays that hold co-added resampled variances and their weights."""
         shape = self.output_array_shape
@@ -1100,6 +1136,34 @@ class Resample:
                 "wsum": np.full(shape, np.nan, dtype=var_dtype),
                 "wt": np.zeros(shape, dtype=var_dtype),
             }
+
+    def resample_variance_arrays(
+        self, model, pixmap, pixel_scale_ratio, iscale, weight_map, xmin, xmax, ymin, ymax
+    ):
+        """Resample variance arrays.
+
+        .. deprecated:: 1.23.0
+            ``resample_variance_arrays`` is deprecated since version 1.23.0 as
+            a public method and will be removed in a future release.
+        """
+        warnings.warn(
+            "'Resample.resample_variance_arrays' is deprecated since version "
+            "1.23.0 and will be removed from the public API in a future "
+            "release.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self._resample_variance_arrays(
+            model=model,
+            pixmap=pixmap,
+            pixel_scale_ratio=pixel_scale_ratio,
+            iscale=iscale,
+            weight_map=weight_map,
+            xmin=xmin,
+            xmax=xmax,
+            ymin=ymin,
+            ymax=ymax,
+        )
 
     def _resample_variance_arrays(
         self, model, pixmap, pixel_scale_ratio, iscale, weight_map, xmin, xmax, ymin, ymax
@@ -1218,6 +1282,22 @@ class Resample:
                 wsum[mask] = np.nansum([wsum[mask], var[mask] * weight[mask] * weight[mask]], axis=0)
             self._variance_info[varname]["wt"][mask] += weight[mask]
 
+    def finalize_resample_variance(self, output_model):
+        """Finalize variance calculations.
+
+        .. deprecated:: 1.23.0
+            ``finalize_resample_variance`` is deprecated since version 1.23.0
+            as a public method and will be removed in a future release.
+        """
+        warnings.warn(
+            "'Resample.finalize_resample_variance' is deprecated since "
+            "version 1.23.0 and will be removed  from the public API in a "
+            "future release.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self._finalize_resample_variance(output_model)
+
     def _finalize_resample_variance(self, output_model):
         """
         Finalize variance calculations.
@@ -1329,6 +1409,21 @@ class Resample:
 
         return driz.out_img**2
 
+    def init_time_counters(self):
+        """Initialize variables/arrays needed to process exposure time.
+
+        .. deprecated:: 1.23.0
+            ``init_time_counters`` is deprecated as a public method and will be
+            removed in a future release.
+        """
+        warnings.warn(
+            "'Resample.init_time_counters' is deprecated since version 1.23.0 "
+            "and will be removed from the public API in a future release.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self._init_time_counters()
+
     def _init_time_counters(self):
         """Initialize variables/arrays needed to process exposure time."""
         self._total_exposure_time = 0
@@ -1348,6 +1443,21 @@ class Resample:
             self._exptime_end = [end_time]
 
         self._measurement_time_success = []
+
+    def update_time(self, model):
+        """Update time calculations.
+
+        .. deprecated:: 1.23.0
+            ``update_time`` is deprecated since version 1.23.0 as a public
+            method and will be removed in a future release.
+        """
+        warnings.warn(
+            "'Resample.update_time' is deprecated since version 1.23.0 and "
+            "will be removed from the public API in a future release.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self._update_time(model)
 
     def _update_time(self, model):
         """
@@ -1381,6 +1491,21 @@ class Resample:
 
         if (duration := model["duration"]) is not None:
             self._duration += duration
+
+    def finalize_time_info(self):
+        """Perform final computations for total time and update the output model.
+
+        .. deprecated:: 1.23.0
+            ``finalize_time_info`` is deprecated since version 1.23.0 as
+            a public method and will be removed in a future release.
+        """
+        warnings.warn(
+            "'Resample.finalize_time_info' is deprecated since version 1.23.0 "
+            "and will be removed from the public API in a future release.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self._finalize_time_info()
 
     def _finalize_time_info(self):
         """Perform final computations for the total time and update relevant fields of the output model."""
