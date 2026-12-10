@@ -1,0 +1,1 @@
+Fix a couple logic errors in a check for unevenly sampled ramps that might have turned off sigma clipping unexpectedly or issued spurious log warnings.

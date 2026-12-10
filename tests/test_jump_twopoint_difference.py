@@ -929,11 +929,12 @@ def test_sigma_clip_groups_uneven_sampling(caplog):
     twopt_p.only_use_ints = True
 
     # even timing and averaging
-    twopt_p.dt_group = np.full(ngroups, 1)
-    twopt_p.n_reads_groupdiff = np.full(ngroups, 2)
+    twopt_p.dt_group = np.full(ngroups, 1.0)
+    twopt_p.n_reads_groupdiff = np.full(ngroups, 2.0)
 
-    # should pass: nints over limit
+    # should pass: nints over limit, no log message raised
     assert check_sigma_clip_groups(nints, ngroups, twopt_p)
+    assert "sigma clipping may be inaccurate for unevenly sampled ramps" not in caplog.text
 
     # should not pass: nints under limit
     assert not check_sigma_clip_groups(8, ngroups, twopt_p)
@@ -946,3 +947,7 @@ def test_sigma_clip_groups_uneven_sampling(caplog):
     # uneven averaging is not allowed
     twopt_p.n_reads_groupdiff[0] = 1
     assert not check_sigma_clip_groups(nints, ngroups, twopt_p)
+
+    # very small unevenness is allowed
+    twopt_p.n_reads_groupdiff[0] = 2.00000001
+    assert check_sigma_clip_groups(nints, ngroups, twopt_p)
