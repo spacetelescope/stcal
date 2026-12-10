@@ -13,9 +13,11 @@ from stcal.resample.utils import (
     _resample_range,
     build_driz_weight,
     calc_pixmap,
-    compute_mean_pixel_area as _compute_mean_pixel_area,
     is_flux_density,
     is_imaging_wcs,
+)
+from stcal.resample.utils import (
+    compute_mean_pixel_area as _compute_mean_pixel_area,
 )
 
 log = logging.getLogger(__name__)
