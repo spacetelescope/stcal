@@ -1,3 +1,14 @@
+1.22.1 (2026-12-10)
+===================
+
+jump step
+---------
+
+- Fix a couple logic errors in a check for unevenly sampled ramps that might
+  have turned off sigma clipping unexpectedly or issued spurious log warnings.
+  (`#639 <https://github.com/spacetelescope/stcal/issues/639>`_)
+
+
 1.22.0 (2026-12-02)
 ===================
 
