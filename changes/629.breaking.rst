@@ -1,0 +1,6 @@
+Deprecated internal helpers in ``stcal.resample``: the ``Resample`` methods
+``init_variance_arrays``, ``resample_variance_arrays``,
+``finalize_resample_variance``, ``init_time_counters``, ``update_time``, and
+``finalize_time_info``, as well as ``resample_range`` and ``get_tmeasure`` in
+``stcal.resample.utils``. Also deprecated importing ``compute_mean_pixel_area``
+from ``stcal.resample``; import it from ``stcal.resample.utils`` instead.

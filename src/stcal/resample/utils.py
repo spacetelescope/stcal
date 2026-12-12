@@ -1,5 +1,6 @@
 import logging
 import math
+import warnings
 
 import numpy as np
 from astropy import units as u
@@ -22,6 +23,36 @@ __all__ = [
 ]
 
 log = logging.getLogger(__name__)
+
+
+def get_tmeasure(model):
+    """Get tmeasure from datamodel.
+
+    .. deprecated:: <next_version>
+        ``get_tmeasure`` is deprecated and will be removed in a future release.
+
+    """
+    warnings.warn(
+        "'get_tmeasure' is deprecated and will be removed in a future release.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    return _get_tmeasure(model)
+
+
+def resample_range(data_shape, bbox=None):  # noqa: D103)
+    """Get resample range for the given data shape and bounding box.
+
+    .. deprecated:: <next_version>
+        ``resample_range`` is deprecated and will be removed in a future release.
+
+    """
+    warnings.warn(
+        "'resample_range' is deprecated and will be removed in a future release.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    return _resample_range(data_shape, bbox=bbox)
 
 
 def calc_pixmap(wcs_from, wcs_to, shape=None, disable_bbox="to", stepsize=1, order=1):
@@ -217,7 +248,7 @@ def calc_pixmap(wcs_from, wcs_to, shape=None, disable_bbox="to", stepsize=1, ord
     return pixmap
 
 
-def resample_range(data_shape, bbox=None):  # noqa: D103
+def _resample_range(data_shape, bbox=None):  # noqa: D103
     # Find range of input pixels to resample:
     if len(data_shape) != 2:
         raise ValueError("Expected 'data_shape' to be of length 2.")
@@ -325,7 +356,7 @@ def build_driz_weight(model, weight_type=None, good_bits=None, flag_name_map=Non
         result = inv_sky_variance * dqmask
 
     elif weight_type == "exptime":
-        exptime, _ = get_tmeasure(model)
+        exptime, _ = _get_tmeasure(model)
         result = np.float32(exptime) * dqmask
 
     elif weight_type is None:
@@ -340,7 +371,7 @@ def build_driz_weight(model, weight_type=None, good_bits=None, flag_name_map=Non
     return result.astype(np.float32)
 
 
-def get_tmeasure(model):
+def _get_tmeasure(model):
     """
     Get tmeasure from datamodel.
 
