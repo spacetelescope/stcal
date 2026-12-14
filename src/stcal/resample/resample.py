@@ -732,6 +732,11 @@ class Resample:
         processing based on settings used during initialisation if the
         `~stcal.resample.Resample` object.
 
+        Subclasses can override this method to implement custom validation
+        logic and they should call the base class implementation,
+        ``super().validate_input_model(model)`` to ensure that the minimum
+        required attributes are checked.
+
         Parameters
         ----------
         model : dict
@@ -743,9 +748,12 @@ class Resample:
         KeyError
             The ``model`` does not have a required keyword.
 
+        TypeError
+            The ``model`` is not a dictionary.
+
         """
-        # TODO: do we need this to just raise a custom
-        assert isinstance(model, dict)  # noqa: S101
+        if not isinstance(model, dict):
+            raise TypeError("Input model must be a dictionary.")
         min_attributes = [
             # arrays:
             "data",
@@ -774,13 +782,11 @@ class Resample:
         if self._compute_err == "driz_err":
             min_attributes.append("err")
 
-        if (
-            not self._enable_var
-            and self.weight_type is not None
-            and self.weight_type.startswith("ivm")
-            and ("var_rnoise" not in min_attributes)
-        ):
-            min_attributes.append("var_rnoise")
+        if not self._enable_var and self.weight_type is not None:
+            if self.weight_type == "ivm-sky" and "var_sky" not in min_attributes:
+                min_attributes.append("var_sky")
+            elif self.weight_type.startswith("ivm") and "var_rnoise" not in min_attributes:
+                min_attributes.append("var_rnoise")
 
         for attr in min_attributes:
             if attr not in model:
