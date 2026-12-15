@@ -667,6 +667,10 @@ def endianness_handler(ramp_data, gain_2d, readnoise_2d):
     ramp_data.average_dark_current, _ = handle_array_endianness(ramp_data.average_dark_current, sys_order)
     ramp_data.groupdq, _ = handle_array_endianness(ramp_data.groupdq, sys_order)
     ramp_data.pixeldq, _ = handle_array_endianness(ramp_data.pixeldq, sys_order)
+    if ramp_data.zeroframe is not None and not ramp_data.zeroframe.dtype.isnative:
+        ramp_data.zeroframe = np.ascontiguousarray(
+            ramp_data.zeroframe, dtype=ramp_data.zeroframe.dtype.newbyteorder("=")
+        )
 
     return ramp_data, gain_2d, readnoise_2d, (rn_bswap, gain_bswap)
 

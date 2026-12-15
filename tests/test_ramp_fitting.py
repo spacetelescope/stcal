@@ -1102,6 +1102,21 @@ def create_zeroframe_nframes_data(nframes):
     return ramp_data, gain, rnoise
 
 
+def test_zeroframe_non_native_byte_order():
+    """OLS_C must interpret a non-native ZEROFRAME without changing the input buffer."""
+    ramp_data, gain, rnoise = create_zeroframe_nframes_data(nframes=2)
+    zero = ramp_data.zeroframe.astype(ramp_data.zeroframe.dtype.newbyteorder("S"))
+    zero.flags.writeable = False
+    ramp_data.zeroframe = zero
+
+    slopes, cube, _ = ramp_fit_data(ramp_data, False, rnoise, gain, DEFAULT_OLS, "optimal", "none")
+
+    # The saturated pixel uses 12.5 DN / 2.5 s. The other ramp gains 100 DN per 5 s.
+    np.testing.assert_allclose(slopes["slope"], [[5.0, 20.0]])
+    np.testing.assert_allclose(cube["slope"], [[[5.0, 20.0]]])
+    np.testing.assert_array_equal(zero, 12.5)
+
+
 @pytest.mark.parametrize("nframes", [1, 2, 4, 8])
 def test_zeroframe_var_rnoise_independent_of_nframes(nframes):
     """
