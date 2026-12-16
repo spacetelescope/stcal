@@ -25,8 +25,6 @@ from . import (
 
 log = logging.getLogger(__name__)
 
-BUFSIZE = 1024 * 300000  # 300Mb cache size for data section
-
 __all__ = ["ramp_fit"]
 
 

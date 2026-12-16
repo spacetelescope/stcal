@@ -13,8 +13,6 @@ from stcal.multiprocessing import compute_num_cores
 from . import _ramp_fit_class
 from .slope_fitter import ols_slope_fitter  # c extension
 
-BUFSIZE = 1024 * 300000  # 300Mb cache size for data section
-
 log = logging.getLogger(__name__)
 
 
