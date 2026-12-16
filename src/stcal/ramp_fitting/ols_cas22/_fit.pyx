@@ -72,18 +72,19 @@ class RampFitOutputs(NamedTuple):
 
     Attributes
     ----------
-        parameters: np.ndarray[n_pixel, 2]
-            the slope and intercept for each pixel's ramp fit. see Parameter enum
-            for indexing indicating slope/intercept in the second dimension.
-        variances: np.ndarray[n_pixel, 3]
-            the read, poisson, and total variances for each pixel's ramp fit.
-            see Variance enum for indexing indicating read/poisson/total in the
+        parameters: np.ndarray
+            The slope and intercept for each pixel's ramp fit (n_pixel, 2).
+            See Parameter enum for indexing indicating slope/intercept in the
             second dimension.
-        dq: np.ndarray[n_resultants, n_pixel]
-            the dq array, with additional flags set for jumps detected by the
-            jump detection algorithm.
-        fits: list of RampFits
-            the raw ramp fit outputs, these are all structs which will get mapped to
+        variances: np.ndarray
+            The read, poisson, and total variances for each pixel's ramp fit
+            (n_pixel, 3). See Variance enum for indexing indicating
+            read/poisson/total in the second dimension.
+        dq: np.ndarray
+            The dq array, with additional flags set for jumps detected by the
+            jump detection algorithm (n_resultants, n_pixel).
+        fits: list of ``RampFits``
+            The raw ramp fit outputs, these are all structs which will get mapped to
             python dictionaries.
     """
     parameters: np.ndarray
@@ -112,16 +113,17 @@ def fit_ramps(float[:, :] resultants,
 
     Parameters
     ----------
-    resultants : float[n_resultants, n_pixel]
-        the resultants in electrons (Note that this can be based as any sort of
-        array, such as a numpy array. The memory view is just for efficiency in
-        cython)
-    dq : np.ndarry[n_resultants, n_pixel]
-        the dq array.  dq != 0 implies bad pixel / CR. (Kept as a numpy array
-        so that it can be passed out without copying into new numpy array, will
+    resultants : float
+        The resultants in electrons (n_resultants, n_pixel). Note that this can be
+        based as any sort of array, such as a numpy array. The memory view is just
+        for efficiency in cython.
+    dq : np.ndarray
+        The dq array (n_resultants, n_pixel).  dq != 0 implies bad pixel / CR.
+        (Kept as a numpy array so that it can be passed out without copying into new
+        numpy array, will
         be working on memory views of this array)
-    read_noise : float[n_pixel]
-        the read noise in electrons for each pixel (same note as the resultants)
+    read_noise : float
+        The read noise in electrons for each pixel (same note as the resultants)
     read_time : float
         Time to perform a readout. For Roman data, this is FRAME_TIME.
     read_pattern : list[list[int]]
@@ -138,7 +140,8 @@ def fit_ramps(float[:, :] resultants,
 
     Returns
     -------
-    A RampFitOutputs tuple
+    RampFitOutputs
+        Result of ramp fit.
     """
     cdef int n_pixels, n_resultants
     n_resultants = resultants.shape[0]

@@ -25,17 +25,17 @@ def likely_ramp_fit(ramp_data, readnoise_2d, gain_2d, jump_data=None, skip_jump_
 
     Parameters
     ----------
-    ramp_data : RampData
+    ramp_data : ``RampData`` or ``model``
         Input data necessary for computing ramp fitting.
-    readnoise_2d : ndarray
+    readnoise_2d : np.ndarray
         readnoise for all pixels
-    gain_2d : ndarray
+    gain_2d : np.ndarray
         gain for all pixels
-    jump_data : JumpData or None, optional
+    jump_data : ``JumpData`` or None
         Class containing parameters and methods to detect jumps.  Used here
         to access the snowball algorithm via jump.flag_large_events.  If None,
         do not apply flag_large_events.  Default None.
-    skip_jump_detect : bool, optional
+    skip_jump_detect : bool
         Skip likelihood-based jump detection?  Default False.
 
     Returns

@@ -136,16 +136,16 @@ def ramp_fit(
 
     Parameters
     ----------
-    model : data model
-        input data model, assumed to be of type RampModel
+    model : ``model``
+        Input data model, assumed to be of type RampModel
 
     save_opt : bool
-       calculate optional fitting results
+       Calculate optional fitting results
 
-    readnoise_2d : ndarray
+    readnoise_2d : np.ndarray
         2-D array readnoise for all pixels
 
-    gain_2d : ndarray
+    gain_2d : np.ndarray
         2-D array gain for all pixels
 
     algorithm : str
