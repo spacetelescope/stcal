@@ -30,7 +30,7 @@ BUFSIZE = 1024 * 300000  # 300Mb cache size for data section
 __all__ = ["ramp_fit"]
 
 
-def create_ramp_fit_class(model, algorithm, dqflags=None, suppress_one_group=False):
+def _create_ramp_fit_class(model, algorithm, dqflags=None, suppress_one_group=False):
     """
     Create an internal ramp fit class from a data model.
 
@@ -195,9 +195,9 @@ def ramp_fit(
     # Create an instance of the internal ramp class, using only values needed
     # for ramp fitting from the to remove further ramp fitting dependence on
     # data models.
-    ramp_data = create_ramp_fit_class(model, algorithm, dqflags, suppress_one_group)
+    ramp_data = _create_ramp_fit_class(model, algorithm, dqflags, suppress_one_group)
 
-    return ramp_fit_data(
+    return _ramp_fit_data(
         ramp_data,
         save_opt,
         readnoise_2d,
@@ -209,7 +209,7 @@ def ramp_fit(
     )
 
 
-def ramp_fit_data(
+def _ramp_fit_data(
     ramp_data, save_opt, readnoise_2d, gain_2d, algorithm, weighting, max_cores, skip_jump_detect=False
 ):
     """
@@ -287,7 +287,7 @@ def ramp_fit_data(
 
         # Suppress one group ramps, if desired.
         if ramp_data.suppress_one_group_ramps:
-            suppress_one_good_group_ramps(ramp_data)
+            _suppress_one_good_group_ramps(ramp_data)
 
         # Compute ramp fitting using ordinary least squares.
         image_info, integ_info, opt_info = _ols_fit.ols_ramp_fit_multi(
@@ -297,7 +297,7 @@ def ramp_fit_data(
     return image_info, integ_info, opt_info
 
 
-def suppress_one_good_group_ramps(ramp_data):
+def _suppress_one_good_group_ramps(ramp_data):
     """
     Find one group ramps in each integration and suppresses them.
 

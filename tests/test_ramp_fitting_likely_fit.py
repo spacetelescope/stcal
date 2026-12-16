@@ -3,7 +3,7 @@ import pytest
 
 from stcal.ramp_fitting._ramp_fit_class import RampData
 from stcal.ramp_fitting.likely_fit import likely_ramp_fit
-from stcal.ramp_fitting.ramp_fit import ramp_fit_data
+from stcal.ramp_fitting.ramp_fit import _ramp_fit_data
 
 test_dq_flags = {
     "GOOD": 0,  # Good pixel.
@@ -105,7 +105,7 @@ def test_basic_ramp():
 
     # Fit with likelihood
     save_opt, algo, ncores = False, "LIKELY", "none"
-    slopes, cube, ols_opt = ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
+    slopes, cube, ols_opt = _ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
 
     data = cube["slope"][0, 0, 0]
     ddiff = ramp_data.data[0, ngroups - 1, 0, 0] - ramp_data.data[0, 0, 0, 0]
@@ -117,7 +117,7 @@ def test_basic_ramp():
 
     # Check against OLS fit
     algo = "OLS"
-    slopes1, cube1, ols_opt1 = ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
+    slopes1, cube1, ols_opt1 = _ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
     np.testing.assert_allclose(data, cube1["slope"][0, 0, 0], tol)
 
 
@@ -133,11 +133,11 @@ def test_basic_ramp_multi_pixel():
 
     # Fit with likelihood
     save_opt, algo, ncores = False, "LIKELY", "none"
-    slopes, cube, ols_opt = ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
+    slopes, cube, ols_opt = _ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
 
     # Fit with OLS
     algo = "OLS"
-    slopes1, cube1, ols_opt1 = ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
+    slopes1, cube1, ols_opt1 = _ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
 
     data_tol = 1e-4
     err_tol = 0.1
@@ -158,11 +158,11 @@ def test_basic_ramp_2integ():
 
     # Fit with likelihood
     save_opt, algo, ncores = False, "LIKELY", "none"
-    slopes, cube, ols_opt = ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
+    slopes, cube, ols_opt = _ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
 
     # Check against OLS fit
     algo = "OLS"
-    slopes1, cube1, ols_opt1 = ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
+    slopes1, cube1, ols_opt1 = _ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
 
     tol = 1.0e-5
     np.testing.assert_allclose(cube["slope"], cube1["slope"], tol)
@@ -177,7 +177,7 @@ def test_flagged_ramp():
     ramp_data, gain2d, rnoise2d = create_flagged_ramp_data()
 
     save_opt, algo, ncores = False, "LIKELY", "none"
-    slopes, cube, ols_opt = ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
+    slopes, cube, ols_opt = _ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
 
     data = cube["slope"][0, 0, 0]
     dq = cube["dq"][0, 0, 0]
@@ -191,7 +191,7 @@ def test_flagged_ramp():
 
     # Check against OLS.
     algo = "OLS"
-    slopes1, cube1, ols_opt = ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
+    slopes1, cube1, ols_opt = _ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
 
     data_ols = cube1["slope"][0, 0, 0]
     dq_ols = cube1["dq"][0, 0, 0]
@@ -227,7 +227,7 @@ def test_random_ramp():
     ramp_data.groupdq[0, :, 0, 0] = dq
 
     save_opt, algo, ncores = False, "LIKELY", "none"
-    slopes, cube, ols_opt = ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
+    slopes, cube, ols_opt = _ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
 
     tol = 1.0e-4
 
@@ -245,7 +245,7 @@ def test_long_ramp():
     ramp_data, gain2d, rnoise2d = create_linear_ramp(nints, ngroups, nrows, ncols)
 
     save_opt, algo, ncores = False, "LIKELY", "none"
-    slopes, cube, ols_opt = ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
+    slopes, cube, ols_opt = _ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
 
     data = cube["slope"][0, 0, 0]
     ddiff = ramp_data.data[0, ngroups - 1, 0, 0] - ramp_data.data[0, 0, 0, 0]
@@ -255,7 +255,7 @@ def test_long_ramp():
 
     # Check against OLS.
     algo = "OLS"
-    slopes1, cube1, ols_opt1 = ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
+    slopes1, cube1, ols_opt1 = _ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
     np.testing.assert_allclose(data, cube1["slope"][0, 0, 0], tol)
 
 
@@ -283,7 +283,7 @@ def test_short_group_ramp(nframes):
     ramp_data, gain2d, rnoise2d = create_linear_ramp(nints, ngroups, nrows, ncols, nframes)
 
     save_opt, algo, ncores = False, "LIKELY", "none"
-    slopes, cube, ols_opt = ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
+    slopes, cube, ols_opt = _ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
 
     data = cube["slope"][0, 0, 0]
     ddiff = ramp_data.data[0, ngroups - 1, 0, 0] - ramp_data.data[0, 0, 0, 0]
@@ -293,7 +293,7 @@ def test_short_group_ramp(nframes):
 
     # Check against OLS.
     algo = "OLS"
-    slopes1, cube1, ols_opt1 = ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
+    slopes1, cube1, ols_opt1 = _ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
     np.testing.assert_allclose(data, cube1["slope"][0, 0, 0], tol)
 
 
@@ -314,7 +314,7 @@ def test_small_good_groups():
     ramp_data.groupdq[0, :ngood, 0, 0] = GOOD
 
     save_opt, algo, ncores = False, "LIKELY", "none"
-    slopes, cube, ols_opt = ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
+    slopes, cube, ols_opt = _ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
 
     lik_slope = slopes["slope"][0, 0]
 
@@ -323,7 +323,7 @@ def test_small_good_groups():
     ramp_data1.groupdq[0, :ngood, 0, 0] = GOOD
 
     save_opt, algo, ncores = False, "OLS", "none"
-    slopes1, cube1, ols_opt1 = ramp_fit_data(
+    slopes1, cube1, ols_opt1 = _ramp_fit_data(
         ramp_data1, save_opt, rnoise2d1, gain2d1, algo, "optimal", ncores
     )
     ols_slope = slopes1["slope"][0, 0]
@@ -355,7 +355,7 @@ def test_jump_detect():
         ramp_data.data[0, :, 1, 1] = ramp
 
     save_opt, algo, ncores = False, "LIKELY", "none"
-    slopes, cube, ols_opt = ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
+    slopes, cube, ols_opt = _ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
 
     slope_est = base / ramp_data.group_time
 
@@ -387,7 +387,7 @@ def test_too_few_groups_for_jumps(caplog):
     ramp_data, gain2d, rnoise2d = create_linear_ramp(nints, ngroups, nrows, ncols)
 
     save_opt, algo, ncores = False, "LIKELY", "none"
-    slopes, cube, ols_opt = ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
+    slopes, cube, ols_opt = _ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
 
     assert "Jump detection will be skipped." in caplog.text
 
@@ -417,7 +417,7 @@ def test_no_usable_diffs():
     rnoise2d[0, 2:] = 0
 
     save_opt, algo, ncores = False, "LIKELY", "none"
-    slopes, cube, ols_opt = ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
+    slopes, cube, ols_opt = _ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
 
     assert np.isfinite(slopes["slope"][0, 0])
     assert np.all(np.isnan(slopes["slope"][0, 1:]))
@@ -437,14 +437,14 @@ def test_zeroframe():
 
     # Fit with likelihood
     save_opt, algo, ncores = False, "LIKELY", "none"
-    slopes, cube, ols_opt = ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
+    slopes, cube, ols_opt = _ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
 
     # Expected value
     np.testing.assert_allclose(slopes["slope"], 0.372503, 1e-5)
 
     # Check against OLS fit
     algo = "OLS"
-    slopes1, cube1, ols_opt1 = ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
+    slopes1, cube1, ols_opt1 = _ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
 
     # Fit will not be identical to OLS for unrealistic zeroframe
     tol = 1e-3
@@ -460,14 +460,14 @@ def test_zeroframe_bad_group(caplog):
 
     # Fit with likelihood
     save_opt, algo, ncores = False, "LIKELY", "none"
-    slopes, cube, ols_opt = ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
+    slopes, cube, ols_opt = _ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
 
     # Warning is issued
     assert "Zero frame is present, but the first group has < 2 reads" in caplog.text
 
     # Check against OLS fit - it should be the same, since the zeroframe is ignored in this case
     algo = "OLS"
-    slopes1, cube1, ols_opt1 = ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
+    slopes1, cube1, ols_opt1 = _ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
     tol = 1e-7
     np.testing.assert_allclose(slopes["slope"], slopes1["slope"], tol)
 
