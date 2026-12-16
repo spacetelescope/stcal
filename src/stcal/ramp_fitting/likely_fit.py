@@ -6,7 +6,7 @@ import scipy
 
 from stcal.jump.jump import flag_large_events
 from stcal.ramp_fitting import utils
-from stcal.ramp_fitting.likely_algo_classes import Covar, IntegInfo, RampResult
+from stcal.ramp_fitting._likely_algo_classes import Covar, IntegInfo, RampResult
 
 __all__ = ["LIKELY_MIN_NGROUPS", "likely_ramp_fit"]
 
