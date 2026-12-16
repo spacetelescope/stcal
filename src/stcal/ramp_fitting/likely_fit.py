@@ -5,7 +5,7 @@ import numpy as np
 import scipy
 
 from stcal.jump.jump import flag_large_events
-from stcal.ramp_fitting import utils
+from stcal.ramp_fitting import _utils
 from stcal.ramp_fitting._likely_algo_classes import Covar, IntegInfo, RampResult
 
 __all__ = ["LIKELY_MIN_NGROUPS", "likely_ramp_fit"]
@@ -193,7 +193,7 @@ def likely_ramp_fit(ramp_data, readnoise_2d, gain_2d, jump_data=None, skip_jump_
             )
             integ_class.get_results(result, integ, row)
 
-        pdq = utils.dq_compress_sect(ramp_data, gdq, pdq)
+        pdq = _utils.dq_compress_sect(ramp_data, gdq, pdq)
         # A ramp with no usable group differences has no measured slope.
         pdq[np.sum(alldiffs2use, axis=0) == 0] |= ramp_data.flags_do_not_use
         integ_class.dq[integ, :, :] = pdq
@@ -453,7 +453,7 @@ def compute_image_info(integ_class, ramp_data):
             "chisq": chisq,
         }
 
-    dq = utils.dq_compress_final(integ_class.dq, ramp_data)
+    dq = _utils.dq_compress_final(integ_class.dq, ramp_data)
 
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", "All-NaN slice", RuntimeWarning)
