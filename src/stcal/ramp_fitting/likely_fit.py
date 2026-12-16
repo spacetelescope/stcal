@@ -8,6 +8,8 @@ from stcal.jump.jump import flag_large_events
 from stcal.ramp_fitting import utils
 from stcal.ramp_fitting.likely_algo_classes import Covar, IntegInfo, RampResult
 
+__all__ = ["LIKELY_MIN_NGROUPS", "likely_ramp_fit"]
+
 DELIM = "=" * 80
 SQRT2 = np.sqrt(2)
 # The likelihood fit requires at least two groups so that there is

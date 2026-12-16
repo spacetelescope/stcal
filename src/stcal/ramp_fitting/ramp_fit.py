@@ -27,7 +27,7 @@ log = logging.getLogger(__name__)
 
 BUFSIZE = 1024 * 300000  # 300Mb cache size for data section
 
-__all__ = ["create_ramp_fit_class", "ramp_fit", "ramp_fit_data", "suppress_one_good_group_ramps"]
+__all__ = ["ramp_fit"]
 
 
 def create_ramp_fit_class(model, algorithm, dqflags=None, suppress_one_group=False):

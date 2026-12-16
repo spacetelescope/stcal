@@ -35,6 +35,8 @@ from astropy import units as u
 
 from . import ols_cas22
 
+__all__ = ["fit_ramps_casertano"]
+
 
 def fit_ramps_casertano(
     resultants,
@@ -140,5 +142,4 @@ def fit_ramps_casertano(
     if resultants_unit is not None:
         parameters = parameters * resultants_unit
 
-    # return ols_cas22.RampFitOutputs(output.fits, parameters, variances, dq)
     return ols_cas22.RampFitOutputs(parameters, variances, dq)
