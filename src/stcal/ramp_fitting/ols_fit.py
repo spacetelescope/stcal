@@ -10,7 +10,7 @@ import numpy as np
 
 from stcal.multiprocessing import compute_num_cores
 
-from . import ramp_fit_class
+from . import _ramp_fit_class
 from .slope_fitter import ols_slope_fitter  # c extension
 
 BUFSIZE = 1024 * 300000  # 300Mb cache size for data section
@@ -482,7 +482,7 @@ def slice_ramp_data(ramp_data, start_row, nrows):
     ramp_data_slice: RampData
         The slice of the ramp_data.
     """
-    ramp_data_slice = ramp_fit_class.RampData()
+    ramp_data_slice = _ramp_fit_class.RampData()
 
     # Slice data by row
     data = ramp_data.data[:, :, start_row : start_row + nrows, :].copy()

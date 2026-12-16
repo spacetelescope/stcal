@@ -18,9 +18,9 @@ import logging
 import numpy as np
 
 from . import (
+    _ramp_fit_class,
     likely_fit,  # used only if algorithm is "LIKELY"
     ols_fit,  # used only if algorithm is "OLS_C"
-    ramp_fit_class,
 )
 
 log = logging.getLogger(__name__)
@@ -52,10 +52,10 @@ def create_ramp_fit_class(model, algorithm, dqflags=None, suppress_one_group=Fal
 
     Return
     ------
-    ramp_data : ramp_fit_class.RampData
+    ramp_data : _ramp_fit_class.RampData
         The internal ramp class.
     """
-    ramp_data = ramp_fit_class.RampData()
+    ramp_data = _ramp_fit_class.RampData()
 
     if model.hasattr("average_dark_current"):
         dark_current_array = model.average_dark_current
