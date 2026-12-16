@@ -11,7 +11,7 @@ import numpy as np
 from stcal.multiprocessing import compute_num_cores
 
 from . import _ramp_fit_class
-from .slope_fitter import ols_slope_fitter  # c extension
+from ._slope_fitter import ols_slope_fitter  # c extension
 
 log = logging.getLogger(__name__)
 

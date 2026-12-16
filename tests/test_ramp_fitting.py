@@ -2,7 +2,7 @@ import sys
 
 import numpy as np
 import pytest
-from stcal.ramp_fitting.slope_fitter import ols_slope_fitter  # C extension
+from stcal.ramp_fitting._slope_fitter import ols_slope_fitter  # C extension
 
 from stcal.multiprocessing import compute_num_cores
 from stcal.ramp_fitting._ramp_fit_class import RampData

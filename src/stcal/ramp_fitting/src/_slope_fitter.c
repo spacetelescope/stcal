@@ -4371,7 +4371,7 @@ static PyMethodDef ols_slope_fitter_methods[] = {
 
 static struct PyModuleDef moduledef = {
     PyModuleDef_HEAD_INIT,
-    "slope_fitter",                  /* m_name */
+    "_slope_fitter",                 /* m_name */
     "Computes slopes and variances", /* m_doc */
     -1,                              /* m_size */
     ols_slope_fitter_methods,        /* m_methods */
@@ -4382,7 +4382,7 @@ static struct PyModuleDef moduledef = {
 };
 
 PyMODINIT_FUNC
-PyInit_slope_fitter(void)
+PyInit__slope_fitter(void)
 {
     PyObject *m;
     m = PyModule_Create(&moduledef);
