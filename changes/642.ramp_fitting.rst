@@ -1,0 +1,1 @@
+Fix incorrect OLS_C slopes when ZEROFRAME has a non-native byte order.
