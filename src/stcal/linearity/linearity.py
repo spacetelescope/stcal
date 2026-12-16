@@ -455,7 +455,10 @@ def _linearity_correction_tile(
     # countrate is in units of counts/read
     countrate = (lastread_lin - firstread_lin) / d_reads
 
-    sat_cap = 1.2 * satval if satval is not None else None
+    sat_cap = 1.0 * satval if satval is not None else None
+    # Limit of the inverse linearity correction
+    if satval is not None:
+        ilin_satcap = _apply_polynomial(satval, ilin_coeffs)
 
     # Process each resultant
     for i in range(ngroups):
@@ -468,6 +471,12 @@ def _linearity_correction_tile(
         # Convert back to uncorrected counts using inverse linearity
         reads_unlinearized = _apply_polynomial(reads_linearized, ilin_coeffs)
 
+        # Flag this resultant as saturated if any reads are expected to
+        # exceed the limit of validity of the inverse linearity correction.
+        if satval is not None:
+            indx = np.any(reads_linearized > ilin_satcap[np.newaxis], axis=0)
+            gdq[i][indx] |= dqflags["SATURATED"]
+
         # Adjust to match this resultant
         predicted_cts = np.mean(reads_unlinearized, axis=0)
         offset = data[i] - predicted_cts
@@ -477,13 +486,11 @@ def _linearity_correction_tile(
         if additional_correction is not None:
             reads_unlinearized += additional_correction(reads_unlinearized)
 
-        # Cap values at 1.2 * saturation
-        # Note this means that we run the linearity correction on values up to
-        # 1.2x saturation.  This is fine since these points should have already
-        # been flagged as saturated, and below we only correct unsaturated
-        # resultants.
+        # Flag any resultant where any of our estimated read values implies
+        # saturation.
         if sat_cap is not None:
-            np.minimum(reads_unlinearized, sat_cap[np.newaxis], out=reads_unlinearized)
+            any_sat = np.any(reads_unlinearized > sat_cap[np.newaxis], axis=0)
+            gdq[i][any_sat] |= dqflags["SATURATED"]
 
         # Apply classic linearity to the reads
         reads_corrected = np.zeros_like(reads_unlinearized)
