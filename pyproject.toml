@@ -193,7 +193,7 @@ module = [
   # don't complain about the installed c parts of this library
   "stcal.ramp_fitting.ols_cas22._fit",
   "stcal.ramp_fitting.ols_cas22._jump",
-  "stcal.ramp_fitting.slope_fitter",
+  "stcal.ramp_fitting._slope_fitter",
 ]
 ignore_missing_imports = true
 
@@ -216,7 +216,7 @@ build = [
 skip = [
   "cp3*t-*", # Disable free-threading builds on all platforms
 ]
-test-command = 'python -c "from stcal.ramp_fitting.ols_cas22 import _ramp, _jump, _fit; from stcal.ramp_fitting import slope_fitter"'
+test-command = 'python -c "from stcal.ramp_fitting.ols_cas22 import _ramp, _jump, _fit; from stcal.ramp_fitting import _slope_fitter"'
 
 [tool.cibuildwheel.macos]
 archs = ["x86_64", "arm64"]
