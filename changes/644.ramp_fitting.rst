@@ -1,0 +1,1 @@
+Add ramp_fitting submodule API documentation. Add underscore prefix to private API.
