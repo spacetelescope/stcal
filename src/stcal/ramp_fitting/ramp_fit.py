@@ -18,9 +18,9 @@ import logging
 import numpy as np
 
 from . import (
+    _ols_fit,  # used only if algorithm is "OLS_C"
     _ramp_fit_class,
     likely_fit,  # used only if algorithm is "LIKELY"
-    ols_fit,  # used only if algorithm is "OLS_C"
 )
 
 log = logging.getLogger(__name__)
@@ -290,7 +290,7 @@ def ramp_fit_data(
             suppress_one_good_group_ramps(ramp_data)
 
         # Compute ramp fitting using ordinary least squares.
-        image_info, integ_info, opt_info = ols_fit.ols_ramp_fit_multi(
+        image_info, integ_info, opt_info = _ols_fit.ols_ramp_fit_multi(
             ramp_data, save_opt, readnoise_2d, gain_2d, weighting, max_cores
         )
 
