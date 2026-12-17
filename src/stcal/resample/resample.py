@@ -13,11 +13,9 @@ from stcal.resample.utils import (
     _resample_range,
     build_driz_weight,
     calc_pixmap,
+    compute_mean_pixel_area,
     is_flux_density,
     is_imaging_wcs,
-)
-from stcal.resample.utils import (
-    compute_mean_pixel_area as _compute_mean_pixel_area,
 )
 
 log = logging.getLogger(__name__)
@@ -26,27 +24,7 @@ log = logging.getLogger(__name__)
 __all__ = [
     "Resample",
     "UnsupportedWCSError",
-    "compute_mean_pixel_area",
 ]
-
-
-def compute_mean_pixel_area(wcs, shape=None):
-    """Compute mean pixel area.
-
-    .. deprecated:: 1.23.0
-        Importing ``compute_mean_pixel_area`` from ``stcal.resample`` is
-        deprecated since version 1.23.0 and will be removed in a future
-        release. Use :func:`stcal.resample.utils.compute_mean_pixel_area`
-        instead.
-    """
-    warnings.warn(
-        "Importing 'compute_mean_pixel_area' from 'stcal.resample' is "
-        "deprecated since version 1.23.0 and will be removed in a future "
-        "release. Use 'stcal.resample.utils.compute_mean_pixel_area' instead.",
-        DeprecationWarning,
-        stacklevel=2,
-    )
-    return _compute_mean_pixel_area(wcs, shape=shape)
 
 
 class UnsupportedWCSError(RuntimeError):
@@ -430,7 +408,7 @@ class Resample:
 
         """
         if prefer_mean:
-            pixel_area = _compute_mean_pixel_area(model["wcs"], shape=model["data"].shape)
+            pixel_area = compute_mean_pixel_area(model["wcs"], shape=model["data"].shape)
             if pixel_area is None or pixel_area <= 0:
                 log.warning(
                     "Unable to compute mean pixel area of input model "
@@ -443,7 +421,7 @@ class Resample:
                 log.warning(
                     "Input model does not have 'pixelarea_steradians' set. Using mean pixel area instead."
                 )
-                pixel_area = _compute_mean_pixel_area(model["wcs"], shape=model["data"].shape)
+                pixel_area = compute_mean_pixel_area(model["wcs"], shape=model["data"].shape)
         if pixel_area is None or pixel_area <= 0:
             log.error("Unable to determine pixel area of the input model.")
         return pixel_area
@@ -469,7 +447,7 @@ class Resample:
             Pixel area in steradians.
 
         """
-        pixel_area = _compute_mean_pixel_area(model["wcs"])
+        pixel_area = compute_mean_pixel_area(model["wcs"])
         return pixel_area
 
     def check_output_wcs(self, output_wcs, estimate_output_shape=True):
@@ -1294,7 +1272,7 @@ class Resample:
         """
         warnings.warn(
             "'Resample.finalize_resample_variance' is deprecated since "
-            "version 1.23.0 and will be removed  from the public API in a "
+            "version 1.23.0 and will be removed from the public API in a "
             "future release.",
             DeprecationWarning,
             stacklevel=2,
@@ -1465,11 +1443,6 @@ class Resample:
     def _update_time(self, model):
         """
         Update time calculations.
-
-        Whenever ``model`` has a unique group ID that was never processed
-        before, the "pointings" value of the output model is incremented,
-        the group ID is recorded, and the model's time attributes are added
-        to the running exposure time totals.
 
         Parameters
         ----------

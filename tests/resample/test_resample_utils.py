@@ -344,3 +344,12 @@ def test_disable_gwcs_bbox(order, stepsize):
     # check bbox was restored
     assert first_wcs.bounding_box is not None
     assert second_wcs.bounding_box is not None
+
+
+def test_compute_mean_pixel_area_import_deprecated():
+    from stcal.resample import utils
+
+    with pytest.warns(DeprecationWarning, match="compute_mean_pixel_area"):
+        from stcal.resample import compute_mean_pixel_area
+
+    assert compute_mean_pixel_area is utils.compute_mean_pixel_area

@@ -28,8 +28,9 @@ log = logging.getLogger(__name__)
 def get_tmeasure(model):
     """Get tmeasure from datamodel.
 
-    .. deprecated:: <next_version>
-        ``get_tmeasure`` is deprecated and will be removed in a future release.
+    .. deprecated:: 1.23.0
+        ``get_tmeasure`` is deprecated since version 1.23.0 and will be removed
+        in a future release.
 
     """
     warnings.warn(
@@ -43,12 +44,13 @@ def get_tmeasure(model):
 def resample_range(data_shape, bbox=None):  # noqa: D103)
     """Get resample range for the given data shape and bounding box.
 
-    .. deprecated:: <next_version>
-        ``resample_range`` is deprecated and will be removed in a future release.
+    .. deprecated:: 1.23.0
+        ``resample_range`` is deprecated since version 1.23.0 and will be
+        removed in a future release.
 
     """
     warnings.warn(
-        "'resample_range' is deprecated and will be removed in a future release.",
+        "'resample_range' is deprecated since version 1.23.0 and will be removed in a future release.",
         DeprecationWarning,
         stacklevel=2,
     )
