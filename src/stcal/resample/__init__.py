@@ -10,6 +10,7 @@ __all__ = [
     "UnsupportedWCSError",
 ]
 
+
 def __getattr__(name):
     if name == "compute_mean_pixel_area":
         warnings.warn(
