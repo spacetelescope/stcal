@@ -69,8 +69,8 @@ extensions = [
         **cfg,
     ),
     Extension(
-        "stcal.ramp_fitting.slope_fitter",
-        ["src/stcal/ramp_fitting/src/slope_fitter.c"],
+        "stcal.ramp_fitting._slope_fitter",
+        ["src/stcal/ramp_fitting/src/_slope_fitter.c"],
         py_limited_api=not FREE_THREADED_PYTHON,
         **cfg,
     ),

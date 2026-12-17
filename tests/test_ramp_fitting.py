@@ -2,11 +2,11 @@ import sys
 
 import numpy as np
 import pytest
-from stcal.ramp_fitting.slope_fitter import ols_slope_fitter  # C extension
+from stcal.ramp_fitting._slope_fitter import ols_slope_fitter  # C extension
 
 from stcal.multiprocessing import compute_num_cores
-from stcal.ramp_fitting.ramp_fit import ramp_fit_data
-from stcal.ramp_fitting.ramp_fit_class import RampData
+from stcal.ramp_fitting._ramp_fit_class import RampData
+from stcal.ramp_fitting.ramp_fit import _ramp_fit_data
 
 DELIM = "=" * 70
 
@@ -61,7 +61,7 @@ def test_long_integration():
     ramp_data.data[0, 291:, 0, 0] = 320 * 3
     # Run ramp fit on RampData
     save_opt, algo, wt, ncores = True, DEFAULT_OLS, "optimal", "none"
-    slopes, cube, optional = ramp_fit_data(ramp_data, save_opt, rnoise_array, gain_array, algo, wt, ncores)
+    slopes, cube, optional = _ramp_fit_data(ramp_data, save_opt, rnoise_array, gain_array, algo, wt, ncores)
 
     np.testing.assert_almost_equal(slopes["slope"], 0.65, 2)
 
@@ -87,7 +87,7 @@ def base_neg_med_rates_single_integration():
 
     # Run ramp fit on RampData
     save_opt, algo, wt, ncores = True, DEFAULT_OLS, "optimal", "none"
-    slopes, cube, optional = ramp_fit_data(ramp_data, save_opt, rnoise, gain, algo, wt, ncores)
+    slopes, cube, optional = _ramp_fit_data(ramp_data, save_opt, rnoise, gain, algo, wt, ncores)
 
     return slopes, cube, optional
 
@@ -159,7 +159,7 @@ def base_neg_med_rates_multi_integrations():
 
     # Run ramp fit on RampData
     save_opt, algo, wt, ncores = True, DEFAULT_OLS, "optimal", "none"
-    slopes, cube, optional = ramp_fit_data(ramp_data, save_opt, rnoise, gain, algo, wt, ncores)
+    slopes, cube, optional = _ramp_fit_data(ramp_data, save_opt, rnoise, gain, algo, wt, ncores)
 
     return slopes, cube, optional, dims
 
@@ -238,7 +238,7 @@ def test_neg_med_rates_single_integration_multi_segment_optional():
 
     # Run ramp fit on RampData
     save_opt, algo, wt, ncores = True, DEFAULT_OLS, "optimal", "none"
-    slopes, cube, optional = ramp_fit_data(ramp_data, save_opt, rnoise, gain, algo, wt, ncores)
+    slopes, cube, optional = _ramp_fit_data(ramp_data, save_opt, rnoise, gain, algo, wt, ncores)
 
     neg_ramp_poisson = optional["var_poisson"][0, :, 0, 0]
     tol = 1e-6
@@ -270,7 +270,7 @@ def test_neg_with_avgdark():
 
     # Run ramp fit on RampData
     save_opt, algo, wt, ncores = True, DEFAULT_OLS, "optimal", "none"
-    slopes, cube, optional = ramp_fit_data(ramp_data, save_opt, rnoise, gain, algo, wt, ncores)
+    slopes, cube, optional = _ramp_fit_data(ramp_data, save_opt, rnoise, gain, algo, wt, ncores)
 
     assert slopes["slope"][0, 0] < 0.0
     np.testing.assert_almost_equal(slopes["var_poisson"][0, 0], 0.11, 2)
@@ -317,7 +317,7 @@ def test_utils_dq_compress_final():
 
     # Run ramp fit on RampData
     save_opt, algo, wt, ncores = False, DEFAULT_OLS, "optimal", "none"
-    slopes, cube, optional = ramp_fit_data(ramp_data, save_opt, rnoise, gain, algo, wt, ncores)
+    slopes, cube, optional = _ramp_fit_data(ramp_data, save_opt, rnoise, gain, algo, wt, ncores)
 
     dq = slopes["dq"]  # Should be [[3 0 0]]
     idq = cube["dq"]  # Should be [[[3 3 0]], [[3 0 0 ]]]
@@ -394,7 +394,7 @@ def test_miri_ramp_dnu_at_ramp_beginning():
 
     # Run ramp fit on RampData
     save_opt, algo, wt, ncores = True, DEFAULT_OLS, "optimal", "none"
-    slopes1, cube, optional = ramp_fit_data(ramp_data, save_opt, rnoise, gain, algo, wt, ncores)
+    slopes1, cube, optional = _ramp_fit_data(ramp_data, save_opt, rnoise, gain, algo, wt, ncores)
 
     s1 = slopes1["slope"]
     tol = 1e-5
@@ -414,7 +414,7 @@ def test_miri_ramp_dnu_and_jump_at_ramp_beginning():
 
     # Run ramp fit on RampData
     save_opt, algo, wt, ncores = True, DEFAULT_OLS, "optimal", "none"
-    slopes2, cube, optional = ramp_fit_data(ramp_data, save_opt, rnoise, gain, algo, wt, ncores)
+    slopes2, cube, optional = _ramp_fit_data(ramp_data, save_opt, rnoise, gain, algo, wt, ncores)
 
     s2 = slopes2["slope"]
     tol = 1e-6
@@ -480,7 +480,7 @@ def test_2_group_cases(algo):
 
     # Run ramp fit on RampData
     save_opt, wt, ncores = True, "optimal", "none"
-    slopes, cube, optional = ramp_fit_data(ramp_data, save_opt, rnoise, gain, algo, wt, ncores)
+    slopes, cube, optional = _ramp_fit_data(ramp_data, save_opt, rnoise, gain, algo, wt, ncores)
 
     # Check the outputs
 
@@ -570,7 +570,7 @@ def run_one_group_ramp_suppression(nints, suppress, algo=DEFAULT_OLS):
     ramp_data.suppress_one_group_ramps = suppress
 
     save_opt, ncores = False, "none"
-    slopes, cube, ols_opt = ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
+    slopes, cube, ols_opt = _ramp_fit_data(ramp_data, save_opt, rnoise2d, gain2d, algo, "optimal", ncores)
 
     return slopes, cube, dims
 
@@ -933,7 +933,7 @@ def test_zeroframe(algo):
     ramp_data, gain, rnoise = create_zero_frame_data()
 
     save_opt, ncores = False, "none"
-    slopes, cube, ols_opt = ramp_fit_data(ramp_data, save_opt, rnoise, gain, algo, "optimal", ncores)
+    slopes, cube, ols_opt = _ramp_fit_data(ramp_data, save_opt, rnoise, gain, algo, "optimal", ncores)
 
     tol = 1.0e-5
 
@@ -1112,7 +1112,7 @@ def test_zeroframe_var_rnoise_independent_of_nframes(nframes):
     """
     ramp_data, gain, rnoise = create_zeroframe_nframes_data(nframes)
 
-    slopes, _, _ = ramp_fit_data(ramp_data, False, rnoise, gain, DEFAULT_OLS, "optimal", "none")
+    slopes, _, _ = _ramp_fit_data(ramp_data, False, rnoise, gain, DEFAULT_OLS, "optimal", "none")
 
     np.testing.assert_allclose(slopes["var_rnoise"][0, 0], 16.0, rtol=1.0e-5)
 
@@ -1130,7 +1130,7 @@ def test_only_good_0th_group(algo):
     ramp_data, gain, rnoise = create_only_good_0th_group_data()
 
     save_opt, ncores = False, "none"
-    slopes, cube, ols_opt = ramp_fit_data(ramp_data, save_opt, rnoise, gain, algo, "optimal", ncores)
+    slopes, cube, ols_opt = _ramp_fit_data(ramp_data, save_opt, rnoise, gain, algo, "optimal", ncores)
 
     tol = 1.0e-5
 
@@ -1193,7 +1193,7 @@ def test_all_sat():
     algo, save_opt, ncores = DEFAULT_OLS, False, "none"
 
     with pytest.raises(ValueError, match=r".* completely saturated .*"):
-        slopes, cube, ols_opt = ramp_fit_data(ramp, save_opt, rnoise, gain, algo, "optimal", ncores)
+        slopes, cube, ols_opt = _ramp_fit_data(ramp, save_opt, rnoise, gain, algo, "optimal", ncores)
 
 
 def test_all_nan():
@@ -1244,7 +1244,7 @@ def test_all_nan():
     algo, save_opt, ncores = DEFAULT_OLS, False, "none"
 
     with pytest.raises(ValueError, match=r".* computed as NaN.*"):
-        slopes, cube, ols_opt = ramp_fit_data(ramp, save_opt, rnoise, gain, algo, "optimal", ncores)
+        slopes, cube, ols_opt = _ramp_fit_data(ramp, save_opt, rnoise, gain, algo, "optimal", ncores)
 
 
 def test_dq_multi_int_dnu():
@@ -1269,7 +1269,7 @@ def test_dq_multi_int_dnu():
     ramp.groupdq[0, :, 0, 0] = np.array(dq_arr)
 
     algo, save_opt, ncores = DEFAULT_OLS, False, "none"
-    slopes, cube, ols_opt = ramp_fit_data(ramp, save_opt, rnoise, gain, algo, "optimal", ncores)
+    slopes, cube, ols_opt = _ramp_fit_data(ramp, save_opt, rnoise, gain, algo, "optimal", ncores)
 
     tol = 1.0e-5
 
@@ -1359,7 +1359,7 @@ def test_multi_more_cores_than_rows():
                 bramp = bramp * factor
 
     algo, save_opt, ncores = DEFAULT_OLS, False, "all"
-    ramp_fit_data(ramp, save_opt, rnoise, gain, algo, "optimal", ncores)
+    _ramp_fit_data(ramp, save_opt, rnoise, gain, algo, "optimal", ncores)
     # This part of the test is simply to make sure ramp fitting
     # doesn't crash.  No asserts are necessary here.
 
@@ -1510,7 +1510,7 @@ def test_new_saturation(algo):
     ramp, gain, rnoise = get_new_saturation()
 
     save_opt, ncores = False, "none"
-    slopes, cube, ols_opt = ramp_fit_data(ramp, save_opt, rnoise, gain, algo, "optimal", ncores)
+    slopes, cube, ols_opt = _ramp_fit_data(ramp, save_opt, rnoise, gain, algo, "optimal", ncores)
 
     tol = 1.0e-5
 
@@ -1624,7 +1624,7 @@ def test_invalid_integrations(algo):
     ramp.suppress_one_group_ramps = True
 
     save_opt, ncores = False, "none"
-    slopes, cube, ols_opt = ramp_fit_data(ramp, save_opt, rnoise, gain, algo, "optimal", ncores)
+    slopes, cube, ols_opt = _ramp_fit_data(ramp, save_opt, rnoise, gain, algo, "optimal", ncores)
 
     tol = 1.0e-5
 
@@ -1718,7 +1718,7 @@ def test_one_group():
     ramp.data[0, 0, 0, 0] = 105.31459
 
     save_opt, ncores, algo = False, "none", DEFAULT_OLS
-    slopes, cube, ols_opt = ramp_fit_data(ramp, save_opt, rnoise, gain, algo, "optimal", ncores)
+    slopes, cube, ols_opt = _ramp_fit_data(ramp, save_opt, rnoise, gain, algo, "optimal", ncores)
 
     tol = 1e-5
 
@@ -1831,7 +1831,7 @@ def test_cext_chargeloss(i):
     ramp.flags_chargeloss = dqflags["CHARGELOSS"]
 
     save_opt, ncores, algo = False, "none", "OLS_C"
-    slopes, cube, ols_opt = ramp_fit_data(ramp, save_opt, rnoise, gain, algo, "optimal", ncores)
+    slopes, cube, ols_opt = _ramp_fit_data(ramp, save_opt, rnoise, gain, algo, "optimal", ncores)
 
     # Compare slopes
     assert slopes["slope"][0, 1] == slopes["slope"][0, 0]
@@ -1885,7 +1885,7 @@ def test_crmag():
 
     algo = DEFAULT_OLS
     save_opt, ncores = True, "none"
-    slopes, cube, ols_opt = ramp_fit_data(ramp, save_opt, rnoise, gain, algo, "optimal", ncores)
+    slopes, cube, ols_opt = _ramp_fit_data(ramp, save_opt, rnoise, gain, algo, "optimal", ncores)
 
     tol = 1.0e-4
     check = np.array([179.52501, 444.213], dtype=np.float32)

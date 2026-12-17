@@ -18,19 +18,17 @@ import logging
 import numpy as np
 
 from . import (
+    _ols_fit,  # used only if algorithm is "OLS_C"
+    _ramp_fit_class,
     likely_fit,  # used only if algorithm is "LIKELY"
-    ols_fit,  # used only if algorithm is "OLS_C"
-    ramp_fit_class,
 )
 
 log = logging.getLogger(__name__)
 
-BUFSIZE = 1024 * 300000  # 300Mb cache size for data section
-
-__all__ = ["create_ramp_fit_class", "ramp_fit", "ramp_fit_data", "suppress_one_good_group_ramps"]
+__all__ = ["ramp_fit"]
 
 
-def create_ramp_fit_class(model, algorithm, dqflags=None, suppress_one_group=False):
+def _create_ramp_fit_class(model, algorithm, dqflags=None, suppress_one_group=False):
     """
     Create an internal ramp fit class from a data model.
 
@@ -52,10 +50,10 @@ def create_ramp_fit_class(model, algorithm, dqflags=None, suppress_one_group=Fal
 
     Return
     ------
-    ramp_data : ramp_fit_class.RampData
+    ramp_data : _ramp_fit_class.RampData
         The internal ramp class.
     """
-    ramp_data = ramp_fit_class.RampData()
+    ramp_data = _ramp_fit_class.RampData()
 
     if model.hasattr("average_dark_current"):
         dark_current_array = model.average_dark_current
@@ -138,16 +136,16 @@ def ramp_fit(
 
     Parameters
     ----------
-    model : data model
-        input data model, assumed to be of type RampModel
+    model : ``model``
+        Input data model, assumed to be of type RampModel
 
     save_opt : bool
-       calculate optional fitting results
+       Calculate optional fitting results
 
-    readnoise_2d : ndarray
+    readnoise_2d : np.ndarray
         2-D array readnoise for all pixels
 
-    gain_2d : ndarray
+    gain_2d : np.ndarray
         2-D array gain for all pixels
 
     algorithm : str
@@ -195,9 +193,9 @@ def ramp_fit(
     # Create an instance of the internal ramp class, using only values needed
     # for ramp fitting from the to remove further ramp fitting dependence on
     # data models.
-    ramp_data = create_ramp_fit_class(model, algorithm, dqflags, suppress_one_group)
+    ramp_data = _create_ramp_fit_class(model, algorithm, dqflags, suppress_one_group)
 
-    return ramp_fit_data(
+    return _ramp_fit_data(
         ramp_data,
         save_opt,
         readnoise_2d,
@@ -209,7 +207,7 @@ def ramp_fit(
     )
 
 
-def ramp_fit_data(
+def _ramp_fit_data(
     ramp_data, save_opt, readnoise_2d, gain_2d, algorithm, weighting, max_cores, skip_jump_detect=False
 ):
     """
@@ -287,17 +285,17 @@ def ramp_fit_data(
 
         # Suppress one group ramps, if desired.
         if ramp_data.suppress_one_group_ramps:
-            suppress_one_good_group_ramps(ramp_data)
+            _suppress_one_good_group_ramps(ramp_data)
 
         # Compute ramp fitting using ordinary least squares.
-        image_info, integ_info, opt_info = ols_fit.ols_ramp_fit_multi(
+        image_info, integ_info, opt_info = _ols_fit.ols_ramp_fit_multi(
             ramp_data, save_opt, readnoise_2d, gain_2d, weighting, max_cores
         )
 
     return image_info, integ_info, opt_info
 
 
-def suppress_one_good_group_ramps(ramp_data):
+def _suppress_one_good_group_ramps(ramp_data):
     """
     Find one group ramps in each integration and suppresses them.
 

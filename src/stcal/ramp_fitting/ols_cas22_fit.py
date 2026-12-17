@@ -35,6 +35,8 @@ from astropy import units as u
 
 from . import ols_cas22
 
+__all__ = ["fit_ramps_casertano"]
+
 
 def fit_ramps_casertano(
     resultants,
@@ -56,10 +58,10 @@ def fit_ramps_casertano(
 
     Parameters
     ----------
-    resultants : np.ndarry[nresultants, ...]
-        the resultants in electrons
-    dq : np.ndarry[nresultants, ...]
-        the dq array.  dq != 0 implies bad pixel / CR.
+    resultants : np.ndarray
+        The resultants in electrons (nresultants, ...).
+    dq : np.ndarray
+        the dq array.  dq != 0 implies bad pixel / CR (nresultants, ...).
     read_noise : float
         the read noise in electrons
     read_time : float
@@ -70,28 +72,17 @@ def fit_ramps_casertano(
     use_jump : bool
         If True, use the jump detection algorithm to identify CRs.
         If False, use the DQ array to identify CRs.
-    threshold_intercept : float (optional, keyword-only)
+    threshold_intercept : float
         Override the intercept parameter for threshold for the jump detection
         algorithm.
-    theshold_constant : float (optional, keyword-only)
+    theshold_constant : float
         Override the constant parameter for threshold for the jump detection
         algorithm.
 
     Returns
     -------
     RampFitOutputs
-        parameters: np.ndarray[n_pixel, 2]
-            the slope and intercept for each pixel's ramp fit. see Parameter enum
-            for indexing indicating slope/intercept in the second dimension.
-        variances: np.ndarray[n_pixel, 3]
-            the read, poisson, and total variances for each pixel's ramp fit.
-            see Variance enum for indexing indicating read/poisson/total in the
-            second dimension.
-        dq: np.ndarray[n_resultants, n_pixel]
-            the dq array, with additional flags set for jumps detected by the
-            jump detection algorithm.
-        fits: always None, this is a hold over which can contain the diagnostic
-            fit information from the jump detection algorithm.
+        Result of ramp fit.
     """
     # Trickery to avoid having to specify the defaults for the threshold
     #   parameters outside the cython code.
@@ -140,5 +131,4 @@ def fit_ramps_casertano(
     if resultants_unit is not None:
         parameters = parameters * resultants_unit
 
-    # return ols_cas22.RampFitOutputs(output.fits, parameters, variances, dq)
     return ols_cas22.RampFitOutputs(parameters, variances, dq)

@@ -5,11 +5,13 @@ import numpy as np
 import scipy
 
 from stcal.jump.jump import flag_large_events
-from stcal.ramp_fitting import utils
-from stcal.ramp_fitting.likely_algo_classes import Covar, IntegInfo, RampResult
+from stcal.ramp_fitting import _utils
+from stcal.ramp_fitting._likely_algo_classes import Covar, IntegInfo, RampResult
 
-DELIM = "=" * 80
-SQRT2 = np.sqrt(2)
+__all__ = ["LIKELY_MIN_NGROUPS", "likely_ramp_fit"]
+
+_DELIM = "=" * 80
+_SQRT2 = np.sqrt(2)
 # The likelihood fit requires at least two groups so that there is
 # a measured group difference.
 LIKELY_MIN_NGROUPS = 2
@@ -23,17 +25,17 @@ def likely_ramp_fit(ramp_data, readnoise_2d, gain_2d, jump_data=None, skip_jump_
 
     Parameters
     ----------
-    ramp_data : RampData
+    ramp_data : ``RampData`` or ``model``
         Input data necessary for computing ramp fitting.
-    readnoise_2d : ndarray
+    readnoise_2d : np.ndarray
         readnoise for all pixels
-    gain_2d : ndarray
+    gain_2d : np.ndarray
         gain for all pixels
-    jump_data : JumpData or None, optional
+    jump_data : ``JumpData`` or None
         Class containing parameters and methods to detect jumps.  Used here
         to access the snowball algorithm via jump.flag_large_events.  If None,
         do not apply flag_large_events.  Default None.
-    skip_jump_detect : bool, optional
+    skip_jump_detect : bool
         Skip likelihood-based jump detection?  Default False.
 
     Returns
@@ -52,7 +54,7 @@ def likely_ramp_fit(ramp_data, readnoise_2d, gain_2d, jump_data=None, skip_jump_
     if ngroups < LIKELY_MIN_NGROUPS:
         raise ValueError(f"Likelihood fit requires at least {LIKELY_MIN_NGROUPS} groups.")
 
-    readtimes = get_readtimes(ramp_data)
+    readtimes = _get_readtimes(ramp_data)
 
     # Check for a zeroframe
     use_zeroframe = False
@@ -88,7 +90,7 @@ def likely_ramp_fit(ramp_data, readnoise_2d, gain_2d, jump_data=None, skip_jump_
 
     integ_class = IntegInfo(nints, nrows, ncols)
 
-    readnoise_2d = readnoise_2d / SQRT2
+    readnoise_2d = readnoise_2d / _SQRT2
 
     for integ in range(nints):
         data = ramp_data.data[integ]
@@ -116,7 +118,7 @@ def likely_ramp_fit(ramp_data, readnoise_2d, gain_2d, jump_data=None, skip_jump_
         allrateguesses = np.zeros((nrows, ncols))
 
         for row in range(nrows):
-            d2use = determine_diffs2use(diff[:, row, :], gdq[:, row, :])
+            d2use = _determine_diffs2use(diff[:, row, :], gdq[:, row, :])
             # Pixels without a positive, finite read noise cannot be fit.
             d2use[:, ~(readnoise_2d[row] > 0)] = 0
             d2use_copy = d2use.copy()  # Use to flag jumps
@@ -126,7 +128,7 @@ def likely_ramp_fit(ramp_data, readnoise_2d, gain_2d, jump_data=None, skip_jump_
             if skip_jump_detect or ngroups < min_ngroups_jump:
                 with warnings.catch_warnings():
                     warnings.simplefilter("ignore")
-                    result = fit_ramps(
+                    result = _fit_ramps(
                         diff[:, row],
                         covar,
                         gain_2d[row],
@@ -136,11 +138,11 @@ def likely_ramp_fit(ramp_data, readnoise_2d, gain_2d, jump_data=None, skip_jump_
                 countrates = result.countrate
             elif ramp_data.rejection_threshold is not None:
                 threshold_one_omit = ramp_data.rejection_threshold**2
-                pval = scipy.special.erfc(ramp_data.rejection_threshold / SQRT2)
+                pval = scipy.special.erfc(ramp_data.rejection_threshold / _SQRT2)
                 threshold_two_omit = scipy.stats.chi2.isf(pval, 2)
                 if np.isinf(threshold_two_omit):
                     threshold_two_omit = threshold_one_omit + 10
-                d2use, countrates = mask_jumps(
+                d2use, countrates = _mask_jumps(
                     diff[:, row],
                     covar,
                     readnoise_2d[row],
@@ -150,7 +152,7 @@ def likely_ramp_fit(ramp_data, readnoise_2d, gain_2d, jump_data=None, skip_jump_
                     diffs2use=d2use,
                 )
             else:
-                d2use, countrates = mask_jumps(
+                d2use, countrates = _mask_jumps(
                     diff[:, row], covar, readnoise_2d[row], gain_2d[row], diffs2use=d2use
                 )
 
@@ -181,7 +183,7 @@ def likely_ramp_fit(ramp_data, readnoise_2d, gain_2d, jump_data=None, skip_jump_
         ramp_data.groupdq[integ] |= gdq[-ng:]
 
         for row in range(nrows):
-            result = fit_ramps(
+            result = _fit_ramps(
                 diff[:, row],
                 covar,
                 gain_2d[row],
@@ -191,7 +193,7 @@ def likely_ramp_fit(ramp_data, readnoise_2d, gain_2d, jump_data=None, skip_jump_
             )
             integ_class.get_results(result, integ, row)
 
-        pdq = utils.dq_compress_sect(ramp_data, gdq, pdq)
+        pdq = _utils.dq_compress_sect(ramp_data, gdq, pdq)
         # A ramp with no usable group differences has no measured slope.
         pdq[np.sum(alldiffs2use, axis=0) == 0] |= ramp_data.flags_do_not_use
         integ_class.dq[integ, :, :] = pdq
@@ -199,12 +201,12 @@ def likely_ramp_fit(ramp_data, readnoise_2d, gain_2d, jump_data=None, skip_jump_
         del gdq
 
     integ_info = integ_class.prepare_info()
-    image_info = compute_image_info(integ_class, ramp_data)
+    image_info = _compute_image_info(integ_class, ramp_data)
 
     return image_info, integ_info, opt_info
 
 
-def mask_jumps(
+def _mask_jumps(
     diffs,
     covar,
     rnoise,
@@ -292,7 +294,7 @@ def mask_jumps(
     for j in range(loc_diff.shape[0]):
         # No need for indexing on the first pass.
         if j == 0:
-            result = fit_ramps(
+            result = _fit_ramps(
                 loc_diff,
                 covar,
                 gain,
@@ -305,7 +307,7 @@ def mask_jumps(
             # for debiasing.
             countrate = result.countrate * 1.0
         else:
-            result = fit_ramps(
+            result = _fit_ramps(
                 loc_diff[:, recheck],
                 covar,
                 gain[recheck],
@@ -385,7 +387,7 @@ def mask_jumps(
     return diffs2use, countrate
 
 
-def get_readtimes(ramp_data):
+def _get_readtimes(ramp_data):
     """
     Get the read times needed to compute the covariance matrices.
 
@@ -418,7 +420,7 @@ def get_readtimes(ramp_data):
     return rtimes
 
 
-def compute_image_info(integ_class, ramp_data):
+def _compute_image_info(integ_class, ramp_data):
     """
     Combine all integrations into a single image of rates, variances, and DQ flags.
 
@@ -451,7 +453,7 @@ def compute_image_info(integ_class, ramp_data):
             "chisq": chisq,
         }
 
-    dq = utils.dq_compress_final(integ_class.dq, ramp_data)
+    dq = _utils.dq_compress_final(integ_class.dq, ramp_data)
 
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", "All-NaN slice", RuntimeWarning)
@@ -487,7 +489,7 @@ def compute_image_info(integ_class, ramp_data):
     return {"slope": slope, "dq": dq, "var_poisson": var_p, "var_rnoise": var_r, "err": err, "chisq": chisq}
 
 
-def determine_diffs2use(diffs, gdq):
+def _determine_diffs2use(diffs, gdq):
     """
     Compute the diffs2use mask based on DQ flags of a row.
 
@@ -513,7 +515,7 @@ def determine_diffs2use(diffs, gdq):
     return d2use
 
 
-def initial_count_rate_guess(diffs, diffs2use):
+def _initial_count_rate_guess(diffs, diffs2use):
     """
     Compute the initial count rate.
 
@@ -542,7 +544,7 @@ def initial_count_rate_guess(diffs, diffs2use):
 
 
 # RAMP FITTING BEGIN
-def fit_ramps(
+def _fit_ramps(
     diffs,
     covar,
     gain,
@@ -612,10 +614,10 @@ def fit_ramps(
 
     # diffs is (ngroups, ncols) of the current row
     if count_rate_guess is None:
-        count_rate_guess = initial_count_rate_guess(diffs, diffs2use)
+        count_rate_guess = _initial_count_rate_guess(diffs, diffs2use)
     count_rate_guess = np.where(no_diffs, 0, count_rate_guess)
 
-    alpha_tuple, beta_tuple, scale = compute_alphas_betas(
+    alpha_tuple, beta_tuple, scale = _compute_alphas_betas(
         count_rate_guess, gain, rnoise, covar, rescale, diffs, dn_scale
     )
     alpha, alpha_phnoise, alpha_readnoise = alpha_tuple
@@ -631,18 +633,18 @@ def fit_ramps(
 
     # All definitions and formulas here are in the paper.
     # --- Till line 237: Paper 1 section 4
-    theta = compute_thetas(ndiffs, npix, alpha, beta)  # EQNs 38-40
-    phi = compute_phis(ndiffs, npix, alpha, beta)  # EQNs 41-43
+    theta = _compute_thetas(ndiffs, npix, alpha, beta)  # EQNs 38-40
+    phi = _compute_phis(ndiffs, npix, alpha, beta)  # EQNs 41-43
 
     sgn = np.ones((ndiffs, npix))
     sgn[::2] = -1
 
-    Phi = compute_Phis(ndiffs, npix, beta, phi, sgn)  # EQN 46  # noqa: N806
-    PhiD = compute_PhiDs(ndiffs, npix, beta, phi, sgn, diff_mask)  # EQN ??  # noqa: N806
-    Theta = compute_Thetas(ndiffs, npix, beta, theta, sgn)  # EQN 47  # noqa: N806
-    ThetaD = compute_ThetaDs(ndiffs, npix, beta, theta, sgn, diff_mask)  # EQN 48  # noqa: N806
+    Phi = _compute_Phis(ndiffs, npix, beta, phi, sgn)  # EQN 46  # noqa: N806
+    PhiD = _compute_PhiDs(ndiffs, npix, beta, phi, sgn, diff_mask)  # EQN ??  # noqa: N806
+    Theta = _compute_Thetas(ndiffs, npix, beta, theta, sgn)  # EQN 47  # noqa: N806
+    ThetaD = _compute_ThetaDs(ndiffs, npix, beta, theta, sgn, diff_mask)  # EQN 48  # noqa: N806
 
-    dB, dC, A, B, C = matrix_computations(  # noqa: N806
+    dB, dC, A, B, C = _matrix_computations(  # noqa: N806
         ndiffs,
         npix,
         sgn,
@@ -657,7 +659,7 @@ def fit_ramps(
         ThetaD,
     )
 
-    result = get_ramp_result(
+    result = _get_ramp_result(
         dC,
         A,
         B,
@@ -674,10 +676,7 @@ def fit_ramps(
     # --- Beginning at line 250: Paper 1 section 4
 
     if detect_jumps:
-        # result = compute_jump_detects(
-        #     result, ndiffs, diffs2use, dC, dB, A, B, C, scale, beta, phi, theta, covar
-        # )
-        result = compute_jump_detects(result, ndiffs, diffs2use, dC, dB, A, B, C, scale, beta, phi, theta)
+        result = _compute_jump_detects(result, ndiffs, diffs2use, dC, dB, A, B, C, scale, beta, phi, theta)
 
     return result
 
@@ -685,7 +684,7 @@ def fit_ramps(
 # RAMP FITTING END
 
 
-def compute_jump_detects(result, ndiffs, diffs2use, dC, dB, A, B, C, scale, beta, phi, theta):  # noqa: N803
+def _compute_jump_detects(result, ndiffs, diffs2use, dC, dB, A, B, C, scale, beta, phi, theta):  # noqa: N803
     """
     Detect jumps in ramps.
 
@@ -815,7 +814,7 @@ def compute_jump_detects(result, ndiffs, diffs2use, dC, dB, A, B, C, scale, beta
     return result
 
 
-def compute_alphas_betas(count_rate_guess, gain, rnoise, covar, rescale, diffs, dn_scale):
+def _compute_alphas_betas(count_rate_guess, gain, rnoise, covar, rescale, diffs, dn_scale):
     """
     Compute alpha, beta, and scale needed for ramp fit.
 
@@ -917,7 +916,7 @@ def compute_alphas_betas(count_rate_guess, gain, rnoise, covar, rescale, diffs, 
     return alpha_tuple, beta_tuple, scale
 
 
-def compute_thetas(ndiffs, npix, alpha, beta):
+def _compute_thetas(ndiffs, npix, alpha, beta):
     """
     Compute intermediate theta values for ramp fitting.
 
@@ -948,7 +947,7 @@ def compute_thetas(ndiffs, npix, alpha, beta):
     return theta
 
 
-def compute_phis(ndiffs, npix, alpha, beta):
+def _compute_phis(ndiffs, npix, alpha, beta):
     """
     Compute intermediate phi values for ramp fitting.
 
@@ -979,7 +978,7 @@ def compute_phis(ndiffs, npix, alpha, beta):
     return phi
 
 
-def compute_Phis(ndiffs, npix, beta, phi, sgn):  # noqa: N802
+def _compute_Phis(ndiffs, npix, beta, phi, sgn):  # noqa: N802
     """
     Compute intermediate Phi values for ramp fitting.
 
@@ -1012,7 +1011,7 @@ def compute_Phis(ndiffs, npix, beta, phi, sgn):  # noqa: N802
     return Phi
 
 
-def compute_PhiDs(ndiffs, npix, beta, phi, sgn, diff_mask):  # noqa: N802
+def _compute_PhiDs(ndiffs, npix, beta, phi, sgn, diff_mask):  # noqa: N802
     """
     Compute PhiDs.
 
@@ -1049,7 +1048,7 @@ def compute_PhiDs(ndiffs, npix, beta, phi, sgn, diff_mask):  # noqa: N802
     return PhiD
 
 
-def compute_Thetas(ndiffs, npix, beta, theta, sgn):  # noqa: N802
+def _compute_Thetas(ndiffs, npix, beta, theta, sgn):  # noqa: N802
     """
     EQN 47.
 
@@ -1081,7 +1080,7 @@ def compute_Thetas(ndiffs, npix, beta, theta, sgn):  # noqa: N802
     return Theta
 
 
-def compute_ThetaDs(ndiffs, npix, beta, theta, sgn, diff_mask):  # noqa: N802
+def _compute_ThetaDs(ndiffs, npix, beta, theta, sgn, diff_mask):  # noqa: N802
     """
     EQN 48.
 
@@ -1116,7 +1115,7 @@ def compute_ThetaDs(ndiffs, npix, beta, theta, sgn, diff_mask):  # noqa: N802
     return ThetaD
 
 
-def matrix_computations(ndiffs, npix, sgn, diff_mask, diffs2use, beta, phi, Phi, PhiD, theta, Theta, ThetaD):  # noqa: N803
+def _matrix_computations(ndiffs, npix, sgn, diff_mask, diffs2use, beta, phi, Phi, PhiD, theta, Theta, ThetaD):  # noqa: N803
     """
     Compute matrix computations needed for ramp fitting.
 
@@ -1199,7 +1198,7 @@ def matrix_computations(ndiffs, npix, sgn, diff_mask, diffs2use, beta, phi, Phi,
     return dB, dC, A, B, C
 
 
-def get_ramp_result(
+def _get_ramp_result(
     dC,  # noqa: N803
     A,  # noqa: N803
     B,  # noqa: N803
@@ -1278,20 +1277,20 @@ def get_ramp_result(
 ################################## DEBUG #######################################
 
 
-def dbg_print_info(group_time, readtimes, data, diff):  # noqa: D103
-    print(DELIM)  # noqa: T201
+def _dbg_print_info(group_time, readtimes, data, diff):  # noqa: D103
+    print(_DELIM)  # noqa: T201
     print(f"group_time = {group_time}")  # noqa: T201
-    print(DELIM)  # noqa: T201
-    print(f"readtimes = {array_string(np.array(readtimes))}")  # noqa: T201
-    print(DELIM)  # noqa: T201
-    print(f"data = {array_string(data[:, 0, 0])}")  # noqa: T201
-    print(DELIM)  # noqa: T201
+    print(_DELIM)  # noqa: T201
+    print(f"readtimes = {_array_string(np.array(readtimes))}")  # noqa: T201
+    print(_DELIM)  # noqa: T201
+    print(f"data = {_array_string(data[:, 0, 0])}")  # noqa: T201
+    print(_DELIM)  # noqa: T201
     data_gt = data / group_time
-    print(f"data / gt = {array_string(data_gt[:, 0, 0])}")  # noqa: T201
-    print(DELIM)  # noqa: T201
-    print(f"diff = {array_string(diff[:, 0, 0])}")  # noqa: T201
-    print(DELIM)  # noqa: T201
+    print(f"data / gt = {_array_string(data_gt[:, 0, 0])}")  # noqa: T201
+    print(_DELIM)  # noqa: T201
+    print(f"diff = {_array_string(diff[:, 0, 0])}")  # noqa: T201
+    print(_DELIM)  # noqa: T201
 
 
-def array_string(arr, prec=4):  # noqa: D103
+def _array_string(arr, prec=4):  # noqa: D103
     return np.array2string(arr, precision=prec, max_line_width=np.nan, separator=", ")
