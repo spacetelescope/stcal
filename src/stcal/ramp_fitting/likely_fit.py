@@ -133,6 +133,8 @@ def likely_ramp_fit(
 
         for row in range(nrows):
             d2use = determine_diffs2use(diff[:, row, :], gdq[:, row, :])
+            # Pixels without a positive, finite read noise cannot be fit.
+            d2use[:, ~(readnoise_2d[row] > 0)] = 0
             d2use_copy = d2use.copy()  # Use to flag jumps
 
             # Skip the jump step if this behavior was requested or
@@ -212,6 +214,8 @@ def likely_ramp_fit(
             integ_class.get_results(result, integ, row)
 
         pdq = utils.dq_compress_sect(ramp_data, gdq, pdq)
+        # A ramp with no usable group differences has no measured slope.
+        pdq[np.sum(alldiffs2use, axis=0) == 0] |= ramp_data.flags_do_not_use
         integ_class.dq[integ, :, :] = pdq
 
         del gdq
@@ -483,7 +487,10 @@ def compute_image_info(integ_class, ramp_data):
         warnings.filterwarnings("ignore", "All-NaN slice", RuntimeWarning)
         slope = np.nanmedian(integ_class.data, axis=0)
     for _ in range(2):
-        rate_scale = slope[np.newaxis, :] / integ_class.data
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", "divide by zero", RuntimeWarning)
+            warnings.filterwarnings("ignore", "invalid value", RuntimeWarning)
+            rate_scale = slope[np.newaxis, :] / integ_class.data
         rate_scale[(~np.isfinite(rate_scale)) | (rate_scale < 0)] = 0
         all_var_p = integ_class.var_poisson * rate_scale
         weight = 1 / (all_var_p + integ_class.var_rnoise)
@@ -632,9 +639,17 @@ def fit_ramps(
         # Use all diffs
         diffs2use = np.ones(diffs.shape, np.uint8)
 
+    # Pixels with no usable group differences have no data to fit.
+    # Give them a placeholder covariance matrix so that the math below
+    # stays finite (e.g., zero read noise and count rate would otherwise
+    # give a singular matrix); their results are set to NaN at the end.
+    no_diffs = np.sum(diffs2use, axis=0) == 0
+    rnoise = np.where(no_diffs, 1, rnoise)
+
     # diffs is (ngroups, ncols) of the current row
     if count_rate_guess is None:
         count_rate_guess = initial_count_rate_guess(diffs, diffs2use)
+    count_rate_guess = np.where(no_diffs, 0, count_rate_guess)
 
     alpha_tuple, beta_tuple, scale = compute_alphas_betas(
         count_rate_guess, gain, rnoise, covar, rescale, diffs, dn_scale, jump_ctrate_factor=jump_ctrate_factor
@@ -689,6 +704,8 @@ def fit_ramps(
         beta_phnoise,
         beta_readnoise,
     )
+    for attr in ("countrate", "chisq", "uncert", "var_poisson", "var_rnoise"):
+        getattr(result, attr)[no_diffs] = np.nan
 
     # --- Beginning at line 250: Paper 1 section 4
 

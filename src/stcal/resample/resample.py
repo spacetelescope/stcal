@@ -9,16 +9,17 @@ from drizzle.resample import Drizzle
 from numpy.typing import DTypeLike
 
 from stcal.resample.utils import (
+    _get_tmeasure,
+    _resample_range,
     build_driz_weight,
     calc_pixmap,
     compute_mean_pixel_area,
-    get_tmeasure,
     is_flux_density,
     is_imaging_wcs,
-    resample_range,
 )
 
 log = logging.getLogger(__name__)
+
 
 __all__ = [
     "Resample",
@@ -98,10 +99,21 @@ class Resample:
         pixels with no contributions from input images will be set to this
         ``fillval`` value.
 
+    fillval_dq : int, None, optional
+        The value assigned to output DQ pixels that received no
+        contributions from any input image (pixels with zero output
+        weight). It must be an integer in the range ``[0, 2**32 - 1]``
+        and is typically a bit flag indicating "no data" or "do not use".
+        The fill value replaces the existing DQ value of such pixels
+        rather than being combined with it using bitwise-OR.
+
+        If `None`, these pixels will not be modified and will take their
+        default value, which is zero.
+
     weight_type : str, optional
-        The weighting type ("ivm", "exptime", or "ivm-sky") for adding models' data. For
-        ``weight_type="ivm"`` (the default), the weighting will be
-        determined per-pixel using the inverse of the read noise
+        The weighting type ("ivm", "exptime", or "ivm-sky") for adding
+        models' data. For ``weight_type="ivm"`` (the default), the weighting
+        will be determined per-pixel using the inverse of the read noise
         (VAR_RNOISE) array stored in each input image. If the
         ``VAR_RNOISE`` array does not exist, the variance is set to 1 for
         all pixels (i.e., equal weighting). If ``weight_type="ivm-sky"``,
@@ -194,6 +206,12 @@ class Resample:
             At this time, output error array is not equivalent to
             error propagation results.
 
+    variance_array_names : list or tuple or None, optional
+        List of variance array names to propagate when ``enable_var`` is
+        True. If not specified, a default list of variances will be used.
+        Any specified variance names must be present in the input data
+        models.
+
     propagate_dq : bool, optional
         Indicates whether to propagate DQ flags from input models to the
         output model. DQ flags are propagated by bitwise OR of all input DQ
@@ -239,7 +257,7 @@ class Resample:
     )
 
     # default variance array names; subclasses can choose something else
-    variance_array_names = ["var_rnoise", "var_flat", "var_poisson"]
+    variance_array_names = ("var_rnoise", "var_flat", "var_poisson")
 
     # variances to include in output 'err'
     # default None means all of variance_array_names
@@ -254,11 +272,13 @@ class Resample:
         pixfrac=1.0,
         kernel="square",
         fillval=0.0,
+        fillval_dq=None,
         weight_type="ivm",
         good_bits=0,
         enable_ctx=True,
         enable_var=True,
         compute_err=None,
+        variance_array_names=None,
         propagate_dq=False,
         pixmap_stepsize=1,
         pixmap_order=1,
@@ -282,7 +302,24 @@ class Resample:
         self.pixfrac = pixfrac
         self.kernel = kernel
         self.fillval = fillval
+        self.fillval_dq = fillval_dq
         self.good_bits = good_bits
+
+        # variances to propagate
+        if variance_array_names is None:
+            self.propagated_variance_names = tuple(self.variance_array_names)
+        else:
+            self.propagated_variance_names = tuple(variance_array_names)
+
+        if self.error_from_variances is not None and enable_var and compute_err == "from_var":
+            missing_var = set(self.error_from_variances).difference(self.propagated_variance_names)
+            if missing_var:
+                raise ValueError(
+                    f"'error_from_variances' requires {sorted(missing_var)}, "
+                    "which are not selected in 'variance_array_names'."
+                )
+        if enable_var and compute_err == "from_var" and len(self.propagated_variance_names) == 0:
+            raise ValueError("variance_array_names must not be empty if compute_err='from_var'")
 
         if weight_type.startswith("ivm") or weight_type == "exptime":
             self.weight_type = weight_type
@@ -325,6 +362,7 @@ class Resample:
         log.info(f"Driz parameter kernel: {self.kernel}")
         log.info(f"Driz parameter pixfrac: {self.pixfrac}")
         log.info(f"Driz parameter fillval: {self.fillval}")
+        log.info(f"Driz parameter fillval_dq: {self.fillval_dq}")
         log.info(f"Driz parameter weight_type: {self.weight_type}")
         if self.pixmap_stepsize > 1:
             log.info(f"Evaluating the full pixel map every {self.pixmap_stepsize} pixels")
@@ -488,6 +526,7 @@ class Resample:
             "pixfrac": self.pixfrac,
             "kernel": self.kernel,
             "fillval": self.fillval,
+            "fillval_dq": self.fillval_dq,
             "weight_type": self.weight_type,
             # pixel scale:
             "pixelarea_steradians": pix_area / np.rad2deg(3600) ** 2,
@@ -507,7 +546,7 @@ class Resample:
         }
 
         if self._enable_var:
-            for varname in self.variance_array_names:
+            for varname in self.propagated_variance_names:
                 output_model[varname] = None
 
         if self._compute_err is not None:
@@ -655,6 +694,7 @@ class Resample:
         self._driz = Drizzle(
             kernel=self.kernel,
             fillval=self.fillval,
+            fillval_dq=self.fillval_dq,
             out_shape=self._output_array_shape,
             out_img=self._output_model["data"],
             out_wht=self._output_model["wht"],
@@ -671,6 +711,7 @@ class Resample:
             self._driz_error = Drizzle(
                 kernel=self.kernel,
                 fillval=self.fillval,
+                fillval_dq=None,
                 out_shape=self._output_array_shape,
                 out_img=self._output_model["err"],
                 exptime=self._output_model["exposure_time"],
@@ -678,9 +719,9 @@ class Resample:
             )
 
         if self._enable_var:
-            self.init_variance_arrays()
+            self._init_variance_arrays()
 
-        self.init_time_counters()
+        self._init_time_counters()
 
         self._finalized = False
 
@@ -691,6 +732,11 @@ class Resample:
         Checks that ``model`` has all the required keywords needed for
         processing based on settings used during initialisation if the
         `~stcal.resample.Resample` object.
+
+        Subclasses can override this method to implement custom validation
+        logic and they should call the base class implementation,
+        ``super().validate_input_model(model)`` to ensure that the minimum
+        required attributes are checked.
 
         Parameters
         ----------
@@ -703,9 +749,12 @@ class Resample:
         KeyError
             The ``model`` does not have a required keyword.
 
+        TypeError
+            The ``model`` is not a dictionary.
+
         """
-        # TODO: do we need this to just raise a custom
-        assert isinstance(model, dict)  # noqa: S101
+        if not isinstance(model, dict):
+            raise TypeError("Input model must be a dictionary.")
         min_attributes = [
             # arrays:
             "data",
@@ -729,18 +778,16 @@ class Resample:
             min_attributes.append("bunit_data")
 
         if self._enable_var:
-            min_attributes += self.variance_array_names
+            min_attributes += self.propagated_variance_names
 
         if self._compute_err == "driz_err":
             min_attributes.append("err")
 
-        if (
-            not self._enable_var
-            and self.weight_type is not None
-            and self.weight_type.startswith("ivm")
-            and ("var_rnoise" not in min_attributes)
-        ):
-            min_attributes.append("var_rnoise")
+        if not self._enable_var and self.weight_type is not None:
+            if self.weight_type == "ivm-sky" and "var_sky" not in min_attributes:
+                min_attributes.append("var_sky")
+            elif self.weight_type.startswith("ivm") and "var_rnoise" not in min_attributes:
+                min_attributes.append("var_rnoise")
 
         for attr in min_attributes:
             if attr not in model:
@@ -760,8 +807,7 @@ class Resample:
         Whenever ``model`` has a unique group ID that was never processed
         before, the "pointings" value of the output model is incremented and
         the "group_id" attribute is updated. Also, time counters are updated
-        with new values from the input ``model`` by calling
-        :py:meth:`~~stcal.resample.Resample.update_time` .
+        with new values from the input ``model``.
 
         Parameters
         ----------
@@ -817,7 +863,7 @@ class Resample:
         if not model["subtracted"] and blevel is not None:
             data = data - blevel
 
-        xmin, xmax, ymin, ymax = resample_range(data.shape, wcs.bounding_box)
+        xmin, xmax, ymin, ymax = _resample_range(data.shape, wcs.bounding_box)
 
         add_image_kwargs = {
             "exptime": model["exposure_time"],
@@ -852,7 +898,7 @@ class Resample:
         )
 
         if (group_id := model["group_id"]) not in self._group_ids:
-            self.update_time(model)
+            self._update_time(model)
             self._group_ids.append(group_id)
             self._output_model["pointings"] += 1
 
@@ -860,7 +906,7 @@ class Resample:
             self._driz_error.add_image(model["err"], **add_image_kwargs)
 
         if self._enable_var:
-            self.resample_variance_arrays(
+            self._resample_variance_arrays(
                 model=model,
                 pixmap=pixmap,
                 pixel_scale_ratio=self.pixel_scale_ratio,
@@ -971,8 +1017,10 @@ class Resample:
         sets output model values, and optionally frees temporary/intermediate
         objects.
 
-        ``finalize`` calls :py:meth:`~stcal.resample.Resample.finalize_resample_variance` and
-        :py:meth:`~stcal.resample.Resample.finalize_time_info`.
+        In particular, ``finalize`` computes the final resampled variance
+        arrays (when variance propagation is enabled), the output error
+        array (when ``compute_err`` is set), and the total exposure time
+        and other time-related values of the output model.
 
         .. warning::
             Once the resample process has been finalized, adding new models to
@@ -1002,7 +1050,7 @@ class Resample:
 
         # compute final variances:
         if self._enable_var:
-            self.finalize_resample_variance(self._output_model)
+            self._finalize_resample_variance(self._output_model)
 
         # If imaging, pixel scale ratio is (output scale / input scale)
         # and the error should be divided by this ratio
@@ -1024,7 +1072,7 @@ class Resample:
         elif self._enable_var and (self._compute_err == "from_var"):
             # compute error from variance arrays:
             if self.error_from_variances is None:
-                include_var = self.variance_array_names
+                include_var = self.propagated_variance_names
             else:
                 include_var = self.error_from_variances
             var_components = [self._output_model[x] for x in include_var]
@@ -1037,15 +1085,31 @@ class Resample:
             del all_nan
             del var_components
 
-        self.finalize_time_info()
+        self._finalize_time_info()
         return
 
     def init_variance_arrays(self):
+        """Allocate arrays that hold co-added resampled variances and their weights.
+
+        .. deprecated:: 1.23.0
+            ``init_variance_arrays`` is deprecated since version 1.23.0 as a
+            public method and will be removed in a future release.
+        """
+        warnings.warn(
+            "'Resample.init_variance_arrays' is deprecated since version "
+            "1.23.0 and will be removed from the public API in a future "
+            "release.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self._init_variance_arrays()
+
+    def _init_variance_arrays(self):
         """Allocate arrays that hold co-added resampled variances and their weights."""
         shape = self.output_array_shape
 
         self._variance_info = {}
-        for noise_type in self.variance_array_names:
+        for noise_type in self.propagated_variance_names:
             # note: output_array_types is a defaultdict, so this will succeed
             # even when noise_type is not in output_array_types
             var_dtype = self.output_array_types[noise_type]
@@ -1055,6 +1119,34 @@ class Resample:
             }
 
     def resample_variance_arrays(
+        self, model, pixmap, pixel_scale_ratio, iscale, weight_map, xmin, xmax, ymin, ymax
+    ):
+        """Resample variance arrays.
+
+        .. deprecated:: 1.23.0
+            ``resample_variance_arrays`` is deprecated since version 1.23.0 as
+            a public method and will be removed in a future release.
+        """
+        warnings.warn(
+            "'Resample.resample_variance_arrays' is deprecated since version "
+            "1.23.0 and will be removed from the public API in a future "
+            "release.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self._resample_variance_arrays(
+            model=model,
+            pixmap=pixmap,
+            pixel_scale_ratio=pixel_scale_ratio,
+            iscale=iscale,
+            weight_map=weight_map,
+            xmin=xmin,
+            xmax=xmax,
+            ymin=ymin,
+            ymax=ymax,
+        )
+
+    def _resample_variance_arrays(
         self, model, pixmap, pixel_scale_ratio, iscale, weight_map, xmin, xmax, ymin, ymax
     ):
         """Resample variance arrays.
@@ -1133,7 +1225,7 @@ class Resample:
             "ymax": ymax,
         }
 
-        for varname in self.variance_array_names:
+        for varname in self.propagated_variance_names:
             if self._check_var_array(model, varname):
                 var = self._resample_one_variance_array(
                     varname,
@@ -1146,19 +1238,19 @@ class Resample:
         if self.weight_type.startswith("ivm"):
             rn_var_info = self._variance_info.get("var_rnoise", {})
             rn_var = rn_var_info.get("var", None)
+            weight = np.zeros(self.output_array_shape)
             if rn_var is not None:
                 mask = (rn_var > 0) & np.isfinite(rn_var)
-                weight = np.zeros(self.output_array_shape)
                 weight[mask] = np.reciprocal(rn_var[mask])
 
         elif self.weight_type == "exptime":
-            t, _ = get_tmeasure(model)
+            t, _ = _get_tmeasure(model)
             weight = np.full(self.output_array_shape, t)
 
         else:
             raise ValueError("unrecognized weight type")
 
-        for varname in self.variance_array_names:
+        for varname in self.propagated_variance_names:
             if not self._check_var_array(model, varname):
                 continue
             var = self._variance_info[varname]["var"]
@@ -1172,6 +1264,22 @@ class Resample:
             self._variance_info[varname]["wt"][mask] += weight[mask]
 
     def finalize_resample_variance(self, output_model):
+        """Finalize variance calculations.
+
+        .. deprecated:: 1.23.0
+            ``finalize_resample_variance`` is deprecated since version 1.23.0
+            as a public method and will be removed in a future release.
+        """
+        warnings.warn(
+            "'Resample.finalize_resample_variance' is deprecated since "
+            "version 1.23.0 and will be removed from the public API in a "
+            "future release.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self._finalize_resample_variance(output_model)
+
+    def _finalize_resample_variance(self, output_model):
         """
         Finalize variance calculations.
 
@@ -1207,7 +1315,7 @@ class Resample:
                 else:
                     scaling = self.pixel_scale_ratio
 
-            for varname in self.variance_array_names:
+            for varname in self.propagated_variance_names:
                 varwsum = self._variance_info[varname]["wsum"]
                 weight = self._variance_info[varname]["wt"]
                 # Divide weights separately instead of multiplying them together
@@ -1253,7 +1361,13 @@ class Resample:
         output_shape = self.output_array_shape
 
         # Resample the error array. Fill "unpopulated" pixels with NaNs.
-        driz = Drizzle(out_shape=output_shape, kernel=self.kernel, fillval=np.nan, disable_ctx=True)
+        driz = Drizzle(
+            out_shape=output_shape,
+            kernel=self.kernel,
+            fillval=np.nan,
+            fillval_dq=None,
+            disable_ctx=True,
+        )
 
         # Call 'drizzle' to perform image combination
         log.info(f"Drizzling {variance.shape} --> {output_shape}")
@@ -1277,6 +1391,21 @@ class Resample:
         return driz.out_img**2
 
     def init_time_counters(self):
+        """Initialize variables/arrays needed to process exposure time.
+
+        .. deprecated:: 1.23.0
+            ``init_time_counters`` is deprecated as a public method and will be
+            removed in a future release.
+        """
+        warnings.warn(
+            "'Resample.init_time_counters' is deprecated since version 1.23.0 "
+            "and will be removed from the public API in a future release.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self._init_time_counters()
+
+    def _init_time_counters(self):
         """Initialize variables/arrays needed to process exposure time."""
         self._total_exposure_time = 0
         self._duration = 0
@@ -1297,12 +1426,23 @@ class Resample:
         self._measurement_time_success = []
 
     def update_time(self, model):
+        """Update time calculations.
+
+        .. deprecated:: 1.23.0
+            ``update_time`` is deprecated since version 1.23.0 as a public
+            method and will be removed in a future release.
+        """
+        warnings.warn(
+            "'Resample.update_time' is deprecated since version 1.23.0 and "
+            "will be removed from the public API in a future release.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self._update_time(model)
+
+    def _update_time(self, model):
         """
         Update time calculations.
-
-        A method called by the :py:meth:`~stcal.resample.Resample.add_model` method to
-        process each image's time attributes *only* when ``model`` has a new
-        group ID.
 
         Parameters
         ----------
@@ -1320,7 +1460,7 @@ class Resample:
         if (exposure_time := model["exposure_time"]) is not None:
             self._total_exposure_time += exposure_time
 
-        t, success = get_tmeasure(model)
+        t, success = _get_tmeasure(model)
         self._measurement_time_success.append(success)
         if t is not None:
             self._total_measurement_time += t
@@ -1329,6 +1469,21 @@ class Resample:
             self._duration += duration
 
     def finalize_time_info(self):
+        """Perform final computations for total time and update the output model.
+
+        .. deprecated:: 1.23.0
+            ``finalize_time_info`` is deprecated since version 1.23.0 as
+            a public method and will be removed in a future release.
+        """
+        warnings.warn(
+            "'Resample.finalize_time_info' is deprecated since version 1.23.0 "
+            "and will be removed from the public API in a future release.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self._finalize_time_info()
+
+    def _finalize_time_info(self):
         """Perform final computations for the total time and update relevant fields of the output model."""
         assert self._n_res_models  # noqa: S101
         # basic exposure time attributes:
