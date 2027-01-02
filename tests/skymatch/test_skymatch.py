@@ -75,3 +75,20 @@ def test_skymatch(images, method, match_down, skys, subtract):
 def test_skymatch_errors(input_images, method, error_class, error_match):
     with pytest.raises(error_class, match=error_match):
         skymatch(input_images, method)
+
+@pytest.mark.parametrize("invalid_first", [True, False])
+def test_skymatch_global_skips_images_without_measurable_sky(images, invalid_first):
+    valid_image = images[0]
+    invalid_image = copy.deepcopy(valid_image)
+    invalid_image.mask[:] = False
+
+    ordered_images = (
+        [invalid_image, valid_image]
+        if invalid_first
+        else [valid_image, invalid_image]
+    )
+
+    skymatch(ordered_images, "global")
+
+    assert all(image.sky == FILL_VALUES[0] for image in ordered_images)
+    assert all(image.is_sky_valid for image in ordered_images)
