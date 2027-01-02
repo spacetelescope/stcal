@@ -551,3 +551,27 @@ def test_jump_snowball():
     gdq, pdq, tot_crs, number_ext_events = detect_jumps_data(jump_data)
 
     np.testing.assert_array_equal(gdq, out_gdq)
+
+
+def test_flag_large_events_rectangular_array_requires_saturated_core():
+    """A jump far from all edges must have a saturated core on rectangular arrays."""
+    cube = np.zeros((1, 5, 7, 40), dtype=np.uint8)
+
+    # Ring of jump pixels centered at row 3, column 20, with no saturation.
+    cube[0, 2, 1, 18:23] = JUMP
+    cube[0, 2, 5, 18:23] = JUMP
+    cube[0, 2, 1:6, 18] = JUMP
+    cube[0, 2, 1:6, 22] = JUMP
+
+    jump_data = JumpData(dqflags=DQFLAGS)
+    jump_data.min_sat_area = 1
+    jump_data.min_jump_area = 6
+    jump_data.expand_factor = 1.9
+    jump_data.edge_size = 1
+    jump_data.sat_required_snowball = True
+    jump_data.min_sat_radius_extend = 1
+    jump_data.sat_expand = 1.1
+
+    _, num_snowballs = flag_large_events(cube, JUMP, SAT, jump_data)
+
+    assert num_snowballs == 0
