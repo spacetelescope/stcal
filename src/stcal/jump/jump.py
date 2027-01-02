@@ -668,9 +668,7 @@ def make_snowballs(
     high_y_threshold = max(0, nrows - jump_data.edge_size)
 
     # Check if the jump is near the edge: in that case, no saturation check needed.
-    is_snowball = near_edge(
-        jump_ellipses, low_threshold, high_x_threshold, high_y_threshold
-    )
+    is_snowball = near_edge(jump_ellipses, low_threshold, high_x_threshold, high_y_threshold)
 
     # Check if the jump contains any newly saturated ellipses
     is_snowball |= center_inside_ellipse(sat_ellipses, jump_ellipses)
